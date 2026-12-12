@@ -142,3 +142,50 @@ extension NSColor {
                   alpha: 1)
     }
 }
+
+/// The editing surface is dark in every appearance, the way other NLEs are.
+/// Views read these tokens and never a raw hex. Selection and the playhead use
+/// `Palette.accent`, so the person's accent still shows up.
+enum Ed {
+    static let bg = Color(hex: 0x0B0C0E)
+    static let panel = Color(hex: 0x101317)
+    static let panel2 = Color(hex: 0x15191E)
+    static let well = Color(hex: 0x0A0C0E)
+    static let line = Color(hex: 0x23272D)
+    static let line2 = Color(hex: 0x2E333A)
+    static let text = Color(hex: 0xE7E9EC)
+    static let dim = Color(hex: 0x8A919B)
+    static let faint = Color(hex: 0x5C636D)
+    static let keep = Color(hex: 0x5F9E86)
+    static let warn = Color(hex: 0xD6A13F)
+    static let cut = Color(hex: 0xC9564E)
+
+    static let frameA = Color(hex: 0x1B1A19)
+    static let frameB = Color(hex: 0x0D0E10)
+    static let frameWarm = Color(hex: 0xD69654).opacity(0.26)
+    static let frameCool = Color(hex: 0x465E78).opacity(0.28)
+    static let silhouette = Color(hex: 0xE4C6AA).opacity(0.20)
+
+    static let clip = Color(hex: 0x2C3B36)
+    static let clipEdge = Color(hex: 0x3C524A)
+    static let clipBad = Color(hex: 0x3A2B28)
+    static let clipBadEdge = Color(hex: 0x573B35)
+    static let clipAudio = Color(hex: 0x25332E)
+    static let clipAudioEdge = Color(hex: 0x31423A)
+    static let clipCaption = Color(hex: 0x232A33)
+    static let clipCaptionEdge = Color(hex: 0x33404E)
+    static let clipMusic = Color(hex: 0x2C2733)
+    static let clipMusicEdge = Color(hex: 0x463C50)
+}
+
+extension Ed {
+    static let badText = Color(hex: 0xE2A19B)
+    static let badFill = Color(hex: 0x241615)
+    static let badEdge = Color(hex: 0x4D2B28)
+    static let warnText = Color(hex: 0xDCC08A)
+    static let warnFill = Color(hex: 0x221D12)
+    static let warnEdge = Color(hex: 0x4A3D22)
+    static let okText = Color(hex: 0x94C0AD)
+    static let okFill = Color(hex: 0x131D19)
+    static let okEdge = Color(hex: 0x2B4238)
+}

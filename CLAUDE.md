@@ -16,14 +16,13 @@ SwiftData database and no server.
 
 - Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
 - Unit tests: `swift test --scratch-path ~/Library/Developer/RoughCut/test-build`.
-- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
-- After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
-  It writes `/tmp/RoughCut-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
-  For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
-- Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.
-- Never test against the real database in `~/Library/Application Support/RoughCut/`.
+- Self-test: `~/Applications/RoughCut.app/Contents/MacOS/RoughCut --selftest`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest` in `App.swift`.
+- After every UI change, take a snapshot with sample data and look at it: `tools/snap.sh`.
+  It writes `/tmp/RoughCut-shots/editor.png`, then quits. For a panel, sheet, or popover, add a capture to `Snapshot.swift`.
+- The editing surface is dark in every appearance, the way other NLEs are. `Ed` in `UI/Theme.swift` holds
+  its tokens; selection and the playhead use `Palette.accent`, so the person's accent still shows.
 - Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/RoughCut-shots/*-layout.json`. Both print PASS.
-- A change is done when the build has no errors, the grid checks pass, and you looked at the light and dark snapshots.
+- A change is done when the build has no errors, the grid checks pass, and you looked at the snapshot.
 
 ## Design rules
 

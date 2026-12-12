@@ -1,86 +1,82 @@
 import AppKit
-import SwiftData
+import RoughCutKit
 import SwiftUI
 
 // RoughCut
-//   RoughCut                      the app
-//   APP_STORE=<file> RoughCut     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> RoughCut   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 RoughCut           fill an empty /tmp store with sample items (tools/snap.sh)
-//   RoughCut --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
-//   APP_ACCENT=<id> RoughCut      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 RoughCut           draw the 8 pt grid and the layout probes over the window
+//   APP_SNAPSHOT=<dir> RoughCut   save a PNG of the editor and quit
+//   RoughCut --selftest           run the model self-test and quit with 0 or 1
+//   APP_GRID=1 RoughCut           draw the 4 pt grid and the layout probes
 
 @main
 struct RoughCutApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
 
     var body: some Scene {
-        Window("RoughCut", id: "main") {
-            ContentView()
-                .environment(model)
-                .themed()
+        Window("Rough Cut", id: "main") {
+            ContentView(project: .demo)
+                .noInitialFocus()
+                .preferredColorScheme(.dark)
+                .frame(minWidth: 1120, minHeight: 760)
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
         }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
-        .windowToolbarStyle(.unified)
+        .defaultSize(width: 1320, height: 880)
+        .windowToolbarStyle(.unifiedCompact)
         .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
+            CommandGroup(replacing: .newItem) {}
+            CommandMenu("Cut") {
+                Button("Listen to flagged joins") {}
+                    .keyboardShortcut("l", modifiers: [.command, .shift])
+                Button("Render") {}
+                    .keyboardShortcut("r", modifiers: .command)
             }
         }
-
-        Settings {
-            SettingsView()
-                .environment(model)
-                .themed()
-        }
-        .windowResizability(.contentSize)
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        if SelfTest.requested { exit(SelfTest.run()) }
+        Snapshot.runIfRequested()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-
-    /// The self-test's result becomes the exit code, after a normal quit.
-    func applicationWillTerminate(_ notification: Notification) {
-        if SelfTest.requested { exit(SelfTest.exitCode) }
-    }
 }
 
-/// Where the data lives: ~/Library/Application Support/RoughCut/RoughCut.store
-enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
-    static var isOverridden: Bool {
-        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
-    }
+enum SelfTest {
+    static var requested: Bool { CommandLine.arguments.contains("--selftest") }
 
-    static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
-            return URL(fileURLWithPath: path)
+    /// The app's real rules on sample data. Prints PASS per check.
+    static func run() -> Int32 {
+        let project = Project.demo
+        var failures = 0
+        func check(_ name: String, _ ok: Bool) {
+            print(ok ? "PASS \(name)" : "FAIL \(name)")
+            if !ok { failures += 1 }
         }
-        let dir = URL.applicationSupportDirectory.appending(path: "RoughCut", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "RoughCut.store")
-    }
 
-    static func makeContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
-        } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
+        check("sample data has two sources", project.sources.count == 2)
+        check("every line has at least one take", project.lines.allSatisfy { !$0.takes.isEmpty })
+        var chosenAlwaysInLine = true
+        for line in project.lines {
+            if let chosen = line.chosen, !line.takes.contains(where: { $0.id == chosen }) {
+                chosenAlwaysInLine = false
+            }
         }
+        check("every chosen take belongs to its line", chosenAlwaysInLine)
+
+        let current = project.current
+        check("line 3 has three takes across both sources",
+              current.takes.count == 3 && current.sourceCount == 2)
+
+        var tieIsOpen = true
+        for line in project.lines where line.decision == .tie {
+            if line.chosen != nil { tieIsOpen = false }
+        }
+        check("a tie has no chosen take", tieIsOpen)
+        check("take count is 17", project.takeCount == 17)
+
+        return failures == 0 ? 0 : 1
     }
 }

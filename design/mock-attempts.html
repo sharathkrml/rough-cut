@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rough Cut — takes from one source</title>
+<style>
+  :root{
+    --bg:#0b0c0e; --panel:#101317; --panel2:#15191e; --line:#23272d; --line2:#2e333a;
+    --text:#e7e9ec; --dim:#8a919b; --faint:#5c636d;
+    --accent:#e0763c; --keep:#5f9e86; --cut:#c9564e; --warn:#d6a13f;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;font:12px/1.45 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+  .window{background:var(--bg);border:1px solid var(--line2);border-radius:var(--radius,12px);overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+  .tc{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:-.2px}
+
+  .titlebar{height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;background:linear-gradient(#15181c,#111417);border-bottom:1px solid var(--line)}
+  .lights{display:flex;gap:7px;margin-right:4px;flex:none}
+  .lights i{width:10px;height:10px;border-radius:50%;display:block;opacity:.85}
+  .lights .l1{background:#de5b52}.lights .l2{background:#d6a03e}.lights .l3{background:#4f9a72}
+  .proj{font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .proj span{color:var(--faint);font-weight:400;margin-left:6px}
+  .tb-right{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--dim);font-size:11px;white-space:nowrap}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--keep);display:inline-block;margin-right:5px}
+
+  .toolbar{height:46px;display:flex;align-items:center;gap:9px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .src{display:flex;align-items:center;gap:7px;font-size:11px;color:#aab1ba;background:#0c0e11;border:1px solid var(--line);border-radius:7px;padding:4px 8px;white-space:nowrap;flex:none}
+  .src b{font-weight:500;color:#d7dbe0}
+  .src .n{font-family:var(--mono);font-size:9.5px;color:#6d747e}
+  .count{display:flex;gap:10px;color:var(--dim);font-size:11px;padding-left:2px;white-space:nowrap}
+  .count b{color:#d7dbe0;font-weight:600}
+  .spacer{margin-left:auto}
+  .btn{font:inherit;font-size:11.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;white-space:nowrap}
+  .btn.primary{background:var(--accent);border-color:#f08a52;color:#1a0f08;font-weight:600}
+
+  .top{display:grid;grid-template-columns:284px minmax(0,1fr);gap:14px;padding:13px 14px 12px;border-bottom:1px solid var(--line)}
+  .frame{width:284px;aspect-ratio:16/9;border-radius:6px;position:relative;overflow:hidden;
+    background:
+      radial-gradient(65% 55% at 24% 16%, rgba(214,150,84,.26), transparent 70%),
+      radial-gradient(55% 65% at 84% 82%, rgba(70,94,120,.28), transparent 70%),
+      linear-gradient(160deg,#1b1a19,#0d0e10 60%,#141313);
+    border:1px solid #272a2f}
+  .frame .head{position:absolute;left:50%;top:50%;width:80px;height:96px;transform:translate(-50%,-44%);
+    background:radial-gradient(50% 42% at 50% 22%, rgba(228,198,170,.5), rgba(122,105,92,.24) 62%, transparent 72%),
+               radial-gradient(72% 58% at 50% 94%, rgba(66,64,68,.72), transparent 72%);
+    border-radius:50% 50% 42% 42%}
+  .frame .grain{position:absolute;inset:0;box-shadow:inset 0 0 70px rgba(0,0,0,.72);
+    background-image:radial-gradient(rgba(255,255,255,.03) 1px, transparent 1px);background-size:3px 3px}
+  .frame .hud{position:absolute;left:8px;bottom:7px;display:flex;gap:6px;align-items:center}
+  .pill{font-family:var(--mono);font-size:9px;background:rgba(8,9,11,.7);border:1px solid rgba(255,255,255,.10);padding:2px 6px;border-radius:4px;color:#cfd3d8}
+  .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;
+    background:rgba(10,11,13,.58);border:1px solid rgba(255,255,255,.16);display:grid;place-items:center}
+
+  .linework{display:flex;flex-direction:column;min-width:0}
+  .lhead{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+  .lhead h3{margin:0;font-size:12.5px;font-weight:600;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lhead .num{font-family:var(--mono);font-size:9.5px;color:#8ec3ae;background:#16211d;border:1px solid #2b3c36;border-radius:3px;padding:0 4px;line-height:15px}
+  .lhead .meta{margin-left:auto;font-size:10px;color:var(--faint);white-space:nowrap}
+
+  .arow{display:grid;grid-template-columns:19px 50px minmax(0,1fr) auto;align-items:center;gap:8px;
+    padding:4px 7px;border-left:2px solid transparent;border-radius:3px;min-width:0}
+  .arow .at{width:17px;height:17px;border-radius:4px;display:grid;place-items:center;font-family:var(--mono);font-size:9.5px;color:#98a0aa;background:#171b20;border:1px solid var(--line2)}
+  .arow .tt{font-family:var(--mono);font-size:9.5px;color:#6f7781}
+  .arow .tx{font-size:12.5px;color:#b9bfc7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .arow .vd{font-size:9.5px;color:#6f767f;white-space:nowrap;text-align:right}
+  .arow .vd i{font-style:normal;color:#7d848d}
+  .arow.on{background:#12191a;border-left-color:var(--keep)}
+  .arow.on .at{background:#1a2a25;border-color:#365148;color:#a8d2c1}
+  .arow.on .tx{color:#e3e7ea}
+  .arow.on .vd{color:#93c2ad}
+  .arow.off .tx{color:#8c939c}
+  .arow.off .tt{color:#5b626b}
+  .why{margin-top:5px;font-size:10px;color:#7f8790;padding-left:1px}
+  .why b{color:#a9b1ba;font-weight:500}
+
+  .stats{margin-top:auto;display:flex;gap:18px;padding-top:7px;border-top:1px solid var(--line)}
+  .stat{display:flex;flex-direction:column}
+  .stat b{font-size:15px;font-weight:600;letter-spacing:-.2px;font-variant-numeric:tabular-nums;line-height:1.2}
+  .stat span{font-size:10px;color:var(--faint)}
+  .stat b.warn{color:var(--warn)}
+
+  .main{display:grid;grid-template-columns:minmax(0,1fr) 292px}
+  .left{min-width:0;padding:12px 14px 0;border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .right{min-width:0;padding:12px 12px;background:#0d0f12;overflow:hidden}
+
+  .wave{height:56px;position:relative;border-radius:5px;overflow:hidden;background:#0a0c0e;border:1px solid var(--line)}
+  .bars{position:absolute;inset:0;display:flex;align-items:center;gap:1px;padding:0 2px}
+  .bars i{flex:1;border-radius:1px;background:#33473f}
+  .bands{position:absolute;top:0;bottom:0;display:flex;align-items:flex-end;gap:8px;padding:0 2px;pointer-events:none}
+  .band{position:relative;height:100%;border-left:1px solid #3b5249;border-right:1px solid #3b5249;background:rgba(95,158,134,.05)}
+  .band.dim{border-color:#3a3335;background:rgba(0,0,0,.18)}
+  .band.on{border-color:#5f9e86;background:rgba(95,158,134,.10)}
+  .band em{position:absolute;bottom:2px;left:4px;font-style:normal;font-family:var(--mono);font-size:8px;color:#6d757e}
+  .band.on em{color:#a8d2c1}
+  .ruler{display:flex;justify-content:space-between;padding:3px 2px 0}
+  .ruler span{font-family:var(--mono);font-size:9px;color:#4d545d;letter-spacing:-.3px}
+
+  .script{margin-top:9px;font-size:12px;line-height:1.5;color:#c9ced5;min-width:0}
+  .lrow{display:grid;grid-template-columns:40px minmax(0,1fr) 26px;align-items:baseline;gap:8px;padding:6px 6px;border-radius:4px;border-left:2px solid transparent}
+  .lrow.sel{background:#121917;border-left-color:var(--accent)}
+  .lrow .lg{display:flex;flex-direction:column;line-height:1.25}
+  .lrow .lg b{font-family:var(--mono);font-size:9px;font-weight:500;color:#7c848e}
+  .lrow .lg em{font-style:normal;font-family:var(--mono);font-size:8.5px;color:#4d545d;letter-spacing:-.2px}
+  .lrow.sel .lg b{color:#e9a37d}
+  .lrow .lt{font-size:12px;color:#d7dbe0;line-height:1.55}
+  .lrow .la{font-family:var(--mono);font-size:9px;color:#727a84;white-space:nowrap;text-align:right}
+  .lrow.dim .lt{color:#a7adb5}
+  .w.cut{color:#7d4a46;text-decoration:line-through;text-decoration-color:#6d3b37}
+  .join{display:inline-block;margin:0 3px;padding:0 4px;border-radius:4px;font-family:var(--mono);font-size:8.5px;line-height:14px;
+    color:#e9a37d;background:#2a1d16;border:1px solid #4a3227;vertical-align:1px}
+  .join.flag{color:#f0b3ae;background:#2d1a19;border-color:#5a2f2b}
+  .ruleline{display:flex;align-items:center;gap:8px;margin-top:auto;padding:9px 0 11px;font-size:10px;color:#6f767f;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden}
+  .ruleline .k{color:#9aa1aa}
+  .ruleline .r{margin-left:auto}
+
+  .panel{margin-bottom:11px}
+  .ph{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}
+  .ph h3{font-size:11.5px;font-weight:600;margin:0;color:#d9dce1;white-space:nowrap}
+  .ph .n{font-family:var(--mono);font-size:9.5px;color:#e6c07e;background:#2a2213;border:1px solid #4a3a1d;border-radius:3px;padding:0 4px;line-height:14px}
+  .ph .meta{margin-left:auto;font-size:10px;color:var(--faint);white-space:nowrap}
+
+  .drow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:7px;padding:6px;border:1px solid var(--line);border-radius:5px;margin-bottom:4px;background:var(--panel);min-width:0}
+  .drow .lid{font-family:var(--mono);font-size:9px;color:#6d747e}
+  .drow .tx{font-size:11px;color:#c3c9d1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .drow .sub{font-size:9.5px;color:#6f767f;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st{font-size:9px;padding:1px 5px;border-radius:3px;line-height:14px;white-space:nowrap;border:1px solid}
+  .st.ok{color:#94c0ad;background:#131d19;border-color:#2b4238}
+  .st.warn{color:#dcc08a;background:#221d12;border-color:#4a3d22}
+  .st.bad{color:#e2a19b;background:#241615;border-color:#4d2b28}
+
+  .jrow{display:flex;gap:7px;align-items:center;padding:5px 6px;border:1px solid var(--line);border-radius:5px;margin-bottom:4px;background:var(--panel);min-width:0}
+  .listen{flex:none;width:20px;height:20px;border-radius:4px;background:#1b2025;border:1px solid var(--line2);display:grid;place-items:center;color:#cfd4da}
+  .body{flex:1;min-width:0}
+  .l1{display:flex;gap:5px;align-items:center;font-size:10px;color:#b8bec6;white-space:nowrap;overflow:hidden}
+  .l1 .id{font-family:var(--mono);font-size:9px;color:#727a84;flex:none}
+  .l1 .t{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+  .l2{display:flex;gap:4px;margin-top:2px;white-space:nowrap;overflow:hidden}
+  .chip{font-size:9px;padding:0 4px;border-radius:3px;border:1px solid var(--line2);color:#8d949e;background:#15191d;line-height:14px;flex:none}
+  .chip.bad{color:#e2a19b;border-color:#4d2b28;background:#241615}
+  .mini{width:42px;height:16px;display:flex;align-items:center;gap:1px;flex:none;opacity:.9}
+  .mini i{flex:1;background:#3a4f47;border-radius:1px}
+  .mini i.b{background:#4a2f2c}
+  .mini s{width:1px;height:14px;background:var(--accent);display:block;margin:0 1px;flex:none}
+
+  .timeline{border-top:1px solid var(--line);background:var(--panel);padding:8px 0 6px}
+  .tl-head{display:flex;align-items:center;gap:8px;padding:0 12px 6px;font-size:10px;color:var(--faint)}
+  .badge{font-family:var(--mono);font-size:9px;color:#e9a37d;background:#2a1d16;border:1px solid #4a3227;border-radius:3px;padding:0 5px;line-height:15px}
+  .tl-head .right{margin-left:auto;font-family:var(--mono);font-size:9px}
+  .lanes{padding:0 12px}
+  .rl{height:12px;position:relative;margin-bottom:2px}
+  .rl span{position:absolute;top:0;font-family:var(--mono);font-size:8.5px;color:#4d545d;transform:translateX(-50%)}
+  .lane{display:flex;align-items:center;gap:8px;height:21px;margin-bottom:3px}
+  .lane .lb{width:22px;font-family:var(--mono);font-size:8.5px;color:#5d646e;flex:none}
+  .track{position:relative;flex:1;height:17px;background:#0c0e11;border-radius:3px;overflow:hidden}
+  .clip{position:absolute;top:0;bottom:0}
+  .v{background:#2c3b36;box-shadow:inset 0 0 0 1px #3c524a}
+  .v.b{background:#3a2b28;box-shadow:inset 0 0 0 1px #573b35}
+  .a{background:#25332e;box-shadow:inset 0 0 0 1px #31423a}
+  .c{background:#232a33;box-shadow:inset 0 0 0 1px #33404e}
+  .c.bad{background:#3a2b28;box-shadow:inset 0 0 0 1px #6a4038}
+  .m{background:#2c2733;box-shadow:inset 0 0 0 1px #463c50}
+  .phd{position:absolute;top:0;bottom:0;width:1px;background:var(--accent)}
+
+  .status{height:24px;display:flex;align-items:center;gap:12px;padding:0 12px;border-top:1px solid var(--line);background:#0a0c0e;font-size:9px;color:#5d646e;font-family:var(--mono);white-space:nowrap;overflow:hidden}
+  .status .r{margin-left:auto}
+</style>
+</head>
+<body>
+<div class="window">
+
+  <div class="titlebar">
+    <div class="lights"><i class="l1"></i><i class="l2"></i><i class="l3"></i></div>
+    <div class="proj">Session 014 — channel intro<span>Rough Cut</span></div>
+    <div class="tb-right"><span><span class="dot"></span>local · 1 source</span><span class="tc">34:12</span></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="src">
+      <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#8a919b" stroke-width="1"><rect x="1" y="2.5" width="10" height="7" rx="1"/><path d="M3.5 2.5v7M8.5 2.5v7"/></svg>
+      <b>session-014.mov</b><span class="n">12:41 · 4K</span>
+    </div>
+    <div class="count"><span><b>9</b> lines</span><span><b>13</b> takes</span><span><b>1</b> tie</span></div>
+    <div class="spacer"></div>
+    <button class="btn">Listen pass 7</button>
+    <button class="btn primary">Render 8:32</button>
+  </div>
+
+  <div class="top">
+    <div class="frame">
+      <div class="head"></div><div class="grain"></div>
+      <div class="hud"><span class="pill">src 03:15.2</span><span class="pill">seq 01:12</span></div>
+      <div class="play"><svg width="10" height="12" viewBox="0 0 10 12"><path d="M0 1l10 5-10 5z" fill="#e6e8ea"/></svg></div>
+    </div>
+
+    <div class="linework">
+      <div class="lhead">
+        <span class="num">L3</span>
+        <h3>“Hello, all. Welcome.”</h3>
+        <span class="meta">3 takes · 03:12.4 – 03:20.0 · one source</span>
+      </div>
+
+      <div class="arow off">
+        <span class="at">A</span><span class="tt">03:12.4</span>
+        <span class="tx">Hello, all. Welcome.</span>
+        <span class="vd">rushed entry</span>
+      </div>
+      <div class="arow on">
+        <span class="at">B</span><span class="tt">03:14.6</span>
+        <span class="tx">Hello, all. Welcome.</span>
+        <span class="vd">clean · <i>chosen</i></span>
+      </div>
+      <div class="arow off">
+        <span class="at">C</span><span class="tt">03:17.2</span>
+        <span class="tx">Hello all — welcome.</span>
+        <span class="vd">restarts on “welcome”</span>
+      </div>
+
+      <div class="why">B wins on completeness and word edges. C was matched by <b>audio, 0.92</b> — the transcript heard “hello all, welcome”. A and C stay in the source.</div>
+
+      <div class="stats">
+        <div class="stat"><b>13</b><span>takes found</span></div>
+        <div class="stat"><b>9</b><span>lines</span></div>
+        <div class="stat"><b class="warn">1</b><span>line tie</span></div>
+        <div class="stat"><b>2</b><span>joins flagged</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="left">
+      <div class="wave">
+        <div class="bars" id="bars"></div>
+        <div class="bands" id="bands"></div>
+      </div>
+      <div class="ruler"><span>03:10</span><span>03:13</span><span>03:16</span><span>03:19</span><span>03:22</span></div>
+
+      <div class="script">
+        <div class="lrow dim">
+          <span class="lg"><b>L1</b><em>00:41.9</em></span>
+          <span class="lt">You know, the reason I started this channel — <span class="w cut">uh</span> — was not to teach editing. <span class="join">J12</span></span>
+          <span class="la">1×</span>
+        </div>
+        <div class="lrow dim">
+          <span class="lg"><b>L2</b><em>00:47.0</em></span>
+          <span class="lt">It was to prove that a rough cut can carry a story on its own.</span>
+          <span class="la">2×</span>
+        </div>
+        <div class="lrow sel">
+          <span class="lg"><b>L3</b><em>03:14.6</em></span>
+          <span class="lt">Hello, all. Welcome.</span>
+          <span class="la">3×</span>
+        </div>
+        <div class="lrow dim">
+          <span class="lg"><b>L4</b><em>03:21.4</em></span>
+          <span class="lt">I recorded eleven takes of the same intro. <span class="join">J14</span></span>
+          <span class="la">1×</span>
+        </div>
+        <div class="lrow dim">
+          <span class="lg"><b>L5</b><em>03:27.8</em></span>
+          <span class="lt">And I cut all of them with the same rule: keep the setup, keep the joke, lose the rest.</span>
+          <span class="la">2×</span>
+        </div>
+      </div>
+
+      <div class="ruleline"><span class="k">Match</span> words + audio, then delivery
+        <span class="r">13 takes · 4 dropped</span></div>
+    </div>
+
+    <div class="right">
+      <div class="panel">
+        <div class="ph"><h3>Line decisions</h3><span class="n">2 open</span><span class="meta">9 lines</span></div>
+        <div class="drow">
+          <span class="lid">L6</span>
+          <div><div class="tx">“It was to prove one thing.”</div><div class="sub">2 takes · 0.02 apart</div></div>
+          <span class="st warn">tie</span>
+        </div>
+        <div class="drow">
+          <span class="lid">L8</span>
+          <div><div class="tx">“Eleven takes, one rule.”</div><div class="sub">1 take · flub at 09:41</div></div>
+          <span class="st bad">retake?</span>
+        </div>
+        <div class="drow">
+          <span class="lid">L3</span>
+          <div><div class="tx">“Hello, all. Welcome.”</div><div class="sub">3 takes · B, 0.94</div></div>
+          <span class="st ok">chosen</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="ph"><h3>Joins to listen</h3><span class="n">2</span><span class="meta">of 7 left</span></div>
+
+        <div class="jrow">
+          <div class="listen"><svg width="7" height="8" viewBox="0 0 8 9"><path d="M0 0l8 4.5L0 9z" fill="currentColor"/></svg></div>
+          <div class="mini" data-mini="1"></div>
+          <div class="body">
+            <div class="l1"><span class="id">J12</span><span class="t">editing. → It was to prove</span></div>
+            <div class="l2"><span class="chip">breath 180ms</span><span class="chip">−1.2dB</span></div>
+          </div>
+        </div>
+
+        <div class="jrow">
+          <div class="listen"><svg width="7" height="8" viewBox="0 0 8 9"><path d="M0 0l8 4.5L0 9z" fill="currentColor"/></svg></div>
+          <div class="mini" data-mini="2"></div>
+          <div class="body">
+            <div class="l1"><span class="id">J13</span><span class="t">Welcome. → I recorded</span></div>
+            <div class="l2"><span class="chip bad">hollow</span><span class="chip">gap 40ms</span></div>
+          </div>
+        </div>
+
+        <div class="jrow">
+          <div class="listen" style="color:#8fb9a7"><svg width="9" height="9" viewBox="0 0 9 9"><path d="M1 5l2.5 2.5L8 1.5" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></div>
+          <div class="mini" data-mini="3"></div>
+          <div class="body">
+            <div class="l1"><span class="id">J11</span><span class="t">the same intro. → And I cut</span></div>
+            <div class="l2"><span class="chip ok" style="background:#131d19">listened · good</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="timeline">
+    <div class="tl-head">
+      <span>Sequence</span><span class="badge">v3 · 9 ranges from 1 source</span>
+      <span class="right">8:32 · 23.98 fps</span>
+    </div>
+    <div class="lanes">
+      <div class="rl"><span style="left:0%">0:00</span><span style="left:20%">1:40</span><span style="left:40%">3:20</span><span style="left:60%">5:00</span><span style="left:80%">6:40</span><span style="left:100%">8:32</span></div>
+
+      <div class="lane"><span class="lb">V1</span><div class="track">
+        <div class="clip v" style="left:0;width:8%"></div><div class="clip v" style="left:8.4%;width:6%"></div>
+        <div class="clip v" style="left:14.8%;width:11%"></div><div class="clip v" style="left:26.2%;width:9%"></div>
+        <div class="clip v" style="left:35.6%;width:7%"></div><div class="clip v b" style="left:42.9%;width:6%"></div>
+        <div class="clip v" style="left:49.2%;width:12%"></div><div class="clip v" style="left:61.6%;width:10%"></div>
+        <div class="clip v" style="left:72%;width:26.5%"></div>
+        <div class="phd" style="left:44%"></div>
+      </div></div>
+
+      <div class="lane"><span class="lb">A1</span><div class="track">
+        <div class="clip a" style="left:0;width:41.8%"></div><div class="clip a" style="left:42.3%;width:29%"></div>
+        <div class="clip a" style="left:71.6%;width:28.4%"></div><div class="phd" style="left:44%"></div>
+      </div></div>
+
+      <div class="lane"><span class="lb">C1</span><div class="track">
+        <div class="clip c" style="left:0;width:12%"></div><div class="clip c bad" style="left:13%;width:14%"></div>
+        <div class="clip c" style="left:27.5%;width:13%"></div><div class="clip c" style="left:41%;width:17%"></div>
+        <div class="clip c" style="left:58.4%;width:13%"></div><div class="clip c" style="left:72%;width:19%"></div>
+        <div class="phd" style="left:44%"></div>
+      </div></div>
+
+      <div class="lane"><span class="lb">M1</span><div class="track">
+        <div class="clip m" style="left:0;width:55%"></div><div class="clip m" style="left:56%;width:40%"></div>
+        <div class="phd" style="left:44%"></div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="status"><span>1 source · takes matched by words + audio</span><span>13/13 word edges verified</span><span class="r">join −0.4dB avg · peak −1.0dBFS</span></div>
+</div>
+
+<script>
+  let s = 11;
+  const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+
+  // zoomed waveform around line 3: three takes, separated by silence
+  const regions = [[.02,.06],[.16,.34],[.36,.58],[.60,.84],[.90,.98]];
+  const bars = document.getElementById('bars');
+  let html = '';
+  const n = 200;
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    const r = regions.find(([a,b]) => t >= a && t <= b);
+    const local = r ? (t - r[0]) / (r[1] - r[0]) : 0;
+    const env = r ? Math.sin(Math.PI * Math.min(1, local * 1.15)) : 0;
+    const h = r ? 5 + env * 34 * (0.5 + rnd() * 0.9) : 1.5 + rnd() * 1.5;
+    html += '<i style="height:' + h.toFixed(1) + 'px"></i>';
+  }
+  bars.innerHTML = html;
+
+  // take bands
+  const bands = document.getElementById('bands');
+  const mk = (left, width, label, cls) => {
+    const d = document.createElement('div');
+    d.className = 'band ' + cls;
+    d.style.cssText = 'position:absolute;left:' + left + '%;width:' + width + '%';
+    d.innerHTML = '<em>' + label + '</em>';
+    bands.appendChild(d);
+  };
+  mk(15.6, 18.4, 'A', 'dim');
+  mk(35.6, 22.4, 'B', 'on');
+  mk(59.5, 24.5, 'C', 'dim');
+
+  // join mini-waveforms: tail fades out, cut, head fades in
+  document.querySelectorAll('.mini').forEach(el => {
+    let out = '';
+    for (let i = 0; i < 15; i++) {
+      const v = i < 6 ? (6 - i) / 6 : i === 6 ? 0 : (i - 6) / 9;
+      const h = 2 + v * 11 * (0.6 + rnd() * 0.7);
+      out += '<i class="' + (i < 6 ? 'b' : '') + '" style="height:' + h.toFixed(1) + 'px"></i>';
+      if (i === 6) out += '<s></s>';
+    }
+    el.innerHTML = out;
+  });
+</script>
+</body>
+</html>

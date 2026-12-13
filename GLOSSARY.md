@@ -33,3 +33,15 @@ _Avoid_: Transition, splice point, edit point
 **Sequence**:
 The ordered result of all **Selections** and **Cuts**.
 _Avoid_: Timeline, program, output
+
+**Timed asset**:
+Something in the **Sequence** placed against time rather than a **Take**: a caption cue, a title, a b-roll shot, a music cue. When a **Cut** changes, its timing is re-checked.
+_Avoid_: Graphic, overlay, element
+
+**Listen pass**:
+A run through every **Join** that the automated checks could not certify. A **Join** is **heard** only once a person has played it.
+_Avoid_: Review, playback pass, QA
+
+**Render gate**:
+The **Sequence** does not render while a **Line** is open, a **Join** is unheard, or a **Timed asset** is out of time.
+_Avoid_: Blockers, checklist

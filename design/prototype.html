@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rough Cut — prototype</title>
+<style>
+  :root{
+    --bg:#0a0b0d; --panel:#0f1216; --panel2:#14181d; --well:#08090b;
+    --line:#22262c; --line2:#2d333a;
+    --text:#e8eaed; --dim:#8b929c; --faint:#5c636d;
+    --accent:#4c9dff; --keep:#5f9e86; --warn:#d6a13f; --cut:#c9564e;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;font:12px/1.45 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;background:transparent}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+  button:focus-visible{outline:1px solid var(--accent);outline-offset:1px;border-radius:4px}
+  .mono{font-family:var(--mono)}
+  .app{background:var(--bg);border:1px solid var(--line2);border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+
+  /* titlebar */
+  .titlebar{height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;background:linear-gradient(#15181c,#111417);border-bottom:1px solid var(--line)}
+  .lights{display:flex;gap:7px;margin-right:2px;flex:none}
+  .lights i{width:10px;height:10px;border-radius:50%;display:block;opacity:.85}
+  .lights i:nth-child(1){background:#de5b52}.lights i:nth-child(2){background:#d6a03e}.lights i:nth-child(3){background:#4f9a72}
+  .proj{font-weight:600;font-size:12px;white-space:nowrap}
+  .tb-src{display:flex;gap:8px;color:var(--dim);font-size:10.5px;white-space:nowrap;overflow:hidden}
+  .tb-src span{display:flex;align-items:center;gap:5px;background:var(--well);border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:#aab1ba}
+  .tb-src b{font-weight:500;color:#d7dbe0}
+  .tb-src em{font-style:normal;font-family:var(--mono);font-size:9px;color:var(--faint)}
+  .tb-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .tb-right .meta{font-size:10.5px;color:var(--faint);white-space:nowrap}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--keep);display:inline-block;margin-right:5px}
+
+  .btn{font-size:11px;color:var(--text);background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:4px 9px;white-space:nowrap}
+  .btn:hover{background:#1a1f25}
+  .btn.primary{background:var(--accent);border-color:#6fb0ff;color:#06121f;font-weight:600}
+  .btn.primary:hover{background:#66adff}
+
+  /* steps */
+  .steps{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .step{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--dim);border:1px solid var(--line);background:var(--well);border-radius:6px;padding:4px 8px;white-space:nowrap}
+  .step b{font-family:var(--mono);font-size:9.5px;color:#c8ced6;font-weight:500}
+  .step i{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-family:var(--mono);font-size:8.5px;background:#1b2025;color:#8b929c}
+  .step.done i{background:var(--keep);color:#08120e}
+  .step.now{border-color:#3f6fa5;background:#101a26;color:#dbe8f8}
+  .step.now i{background:var(--accent);color:#06121f}
+  .step .n{font-family:var(--mono);font-size:9px;color:var(--faint)}
+  .steps .hint{margin-left:auto;font-size:10px;color:var(--faint);white-space:nowrap;overflow:hidden}
+
+  /* bench */
+  .bench{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;padding:14px;height:198px;border-bottom:1px solid var(--line)}
+  .preview{position:relative;width:260px;height:146px;border-radius:6px;overflow:hidden;border:1px solid var(--line2);
+    background:radial-gradient(65% 55% at 24% 16%, rgba(214,150,84,.22), transparent 70%),
+               radial-gradient(55% 65% at 84% 82%, rgba(70,94,120,.24), transparent 70%),
+               linear-gradient(160deg,#1b1a19,#0d0e10 60%,#141313)}
+  .preview .sil{position:absolute;left:50%;top:50%;width:66px;height:76px;transform:translate(-50%,-44%);
+    background:radial-gradient(50% 42% at 50% 22%, rgba(228,198,170,.42), rgba(122,105,92,.2) 62%, transparent 72%),
+               radial-gradient(72% 58% at 50% 94%, rgba(66,64,68,.6), transparent 72%);
+    border-radius:50% 50% 42% 42%;filter:blur(1px)}
+  .preview .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;
+    background:rgba(10,11,13,.55);border:1px solid rgba(255,255,255,.16);display:grid;place-items:center}
+  .preview .hud{position:absolute;left:7px;bottom:6px;display:flex;gap:6px}
+  .pill{font-family:var(--mono);font-size:9px;background:rgba(8,9,11,.7);border:1px solid rgba(255,255,255,.10);padding:2px 6px;border-radius:4px;color:#cfd3d8}
+
+  .ladder{display:flex;flex-direction:column;min-width:0}
+  .lhead{display:flex;align-items:baseline;gap:7px;margin-bottom:4px}
+  .lhead .num{font-family:var(--mono);font-size:9px;color:#9bc7b8;background:#16211d;border:1px solid #2b3c36;border-radius:4px;padding:0 4px;line-height:15px}
+  .lhead h3{margin:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lhead .meta{margin-left:auto;font-size:9.5px;color:var(--faint);white-space:nowrap}
+
+  .trow{display:grid;grid-template-columns:20px 82px 56px minmax(0,1fr) auto;align-items:center;gap:8px;
+    padding:3px 6px;border-left:2px solid transparent;border-radius:4px;width:100%}
+  .trow:hover{background:#12161b}
+  .trow.on{background:#111b19;border-left-color:var(--keep)}
+  .at{width:18px;height:18px;border-radius:4px;display:grid;place-items:center;font-family:var(--mono);font-size:9px;color:var(--dim);background:#171b20;border:1px solid var(--line2)}
+  .trow.on .at{background:#1a2a25;border-color:#365148;color:#a8d2c1}
+  .tt{font-family:var(--mono);font-size:9.5px;color:var(--faint)}
+  .wv{display:flex;align-items:center;gap:1px;height:18px;overflow:hidden;position:relative}
+  .wv i{flex:1;border-radius:1px;background:#33473f;min-height:2px}
+  .wv .ph{position:absolute;top:0;bottom:0;width:1px;background:var(--accent);left:0}
+  .wv.dim i{background:#3a4048}
+  .tx{font-size:12px;color:#b9bfc7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trow.on .tx{color:var(--text)}
+  .vd{font-size:9.5px;color:var(--faint);white-space:nowrap}
+  .trow.on .vd{color:var(--keep)}
+  .why{font-size:9.5px;line-height:14px;color:var(--faint);margin:4px 0 0;height:28px;overflow:hidden}
+
+  .bstat{display:flex;gap:16px;margin-top:auto;padding-top:6px;border-top:1px solid var(--line)}
+  .bstat .s b{display:block;font-size:14px;font-weight:600;letter-spacing:-.2px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .bstat .s span{font-size:9.5px;color:var(--faint)}
+  .bstat .s.warn b{color:var(--warn)}
+
+  /* main */
+  .main{display:grid;grid-template-columns:minmax(0,1fr) 292px;height:384px;border-bottom:1px solid var(--line)}
+  .left{min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+  .left .lhead-row{display:flex;align-items:center;gap:8px;padding:9px 12px 6px}
+  .left .lhead-row h2{margin:0;font-size:11px;font-weight:600}
+  .left .lhead-row .meta{font-size:9.5px;color:var(--faint)}
+  .left .lhead-row .hint{margin-left:auto;font-size:9.5px;color:var(--faint);white-space:nowrap}
+
+  .strip{padding:0 12px 8px}
+  .strip .sh{display:flex;align-items:baseline;gap:7px;margin-bottom:4px;font-size:9.5px;color:var(--faint)}
+  .strip .sh b{font-size:10px;color:var(--dim);font-weight:500}
+  .segs{display:flex;gap:4px;height:52px}
+  .seg{flex:1;min-width:0;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--well);position:relative;overflow:hidden}
+  .seg:hover{border-color:var(--line2)}
+  .seg.on{background:rgba(95,158,134,.10);border-color:rgba(95,158,134,.5)}
+  .seg .tag{display:flex;gap:5px;align-items:center;font-family:var(--mono);font-size:8.5px;color:var(--faint)}
+  .seg.on .tag b{color:var(--keep)}
+  .seg .tag b{font-weight:500;color:var(--faint)}
+  .seg .wv{height:24px;margin-top:2px}
+  .fbrk{width:14px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--warn);font-family:var(--mono);font-size:7.5px}
+  .fbrk i{flex:1;width:1px;background:rgba(214,161,63,.45)}
+
+  .lines{flex:1;overflow:auto;padding:4px 8px 8px;scrollbar-width:thin}
+  .lrow{display:grid;grid-template-columns:30px 48px minmax(0,1fr) 22px 8px;align-items:center;gap:7px;padding:4px 6px;border-radius:4px;border-left:2px solid transparent;width:100%}
+  .lrow:hover{background:#0f1216}
+  .lrow.sel{background:rgba(76,157,255,.10);border-left-color:var(--accent)}
+  .lrow .lid{font-family:var(--mono);font-size:8.5px;color:var(--faint)}
+  .lrow.sel .lid{color:var(--accent)}
+  .lrow .ltc{font-family:var(--mono);font-size:8.5px;color:var(--faint)}
+  .lrow .ltx{font-size:11.5px;color:#cfd4da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lrow.open .ltx{color:var(--text)}
+  .lrow .lcnt{font-family:var(--mono);font-size:8.5px;color:var(--faint);text-align:right}
+  .lrow .lcount{font-family:var(--mono);font-size:8.5px;color:var(--faint);text-align:right}
+  .sdot{width:6px;height:6px;border-radius:50%}
+  .sdot.ok{background:var(--keep)}.sdot.t{background:var(--warn)}.sdot.bad{background:var(--cut)}
+
+  .side{padding:10px 12px;overflow:auto;background:rgba(15,18,22,.6);scrollbar-width:thin}
+  .sec{margin-bottom:6px}
+  .sec-h{display:flex;align-items:baseline;gap:6px;margin-bottom:5px}
+  .sec-h h2{margin:0;font-size:11px;font-weight:600}
+  .sec-h .n{font-family:var(--mono);font-size:8.5px;color:#e6c07e;background:#2a2213;border:1px solid #4a3a1d;border-radius:4px;padding:0 4px;line-height:13px}
+  .sec-h .meta{margin-left:auto;font-size:9.5px;color:var(--faint);white-space:nowrap}
+  .sec-h .all{font-size:9px;color:var(--accent);border:1px solid #2c4666;background:#0f1a26;border-radius:4px;padding:1px 5px}
+  .sec.flash{animation:flash .9s ease}
+  @keyframes flash{0%,100%{background:transparent}30%{background:rgba(76,157,255,.10)}}
+
+  .drow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;margin-bottom:4px;background:var(--panel);width:100%}
+  .drow:hover{border-color:var(--line2)}
+  .drow .lid{font-family:var(--mono);font-size:8.5px;color:var(--faint)}
+  .drow > span:nth-child(2){min-width:0}
+  .drow .dt{display:block;font-size:10.5px;color:#c8ced6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .drow .ds{display:block;font-size:9px;color:var(--faint);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip{font-size:8.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--line2);color:var(--dim);background:var(--panel2);line-height:13px;white-space:nowrap;display:inline-block}
+  .chip.bad{color:#e2a19b;border-color:#4d2b28;background:#241615}
+  .chip.warn{color:#dcc08a;border-color:#4a3d22;background:#221d12}
+  .chip.ok{color:#94c0ad;border-color:#2b4238;background:#131d19}
+
+  .jrow{display:grid;grid-template-columns:20px 32px minmax(0,1fr) auto;gap:6px;align-items:center;padding:4px 6px;border:1px solid var(--line);border-radius:4px;margin-bottom:4px;background:var(--panel)}
+  .jbtn{width:20px;height:20px;border-radius:4px;background:var(--panel2);border:1px solid var(--line2);display:grid;place-items:center;color:#cfd4da}
+  .jbtn.heard{color:var(--keep)}
+  .jrow .mini{height:14px}
+  .jrow .jt{font-size:9.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .jrow .jc{display:flex;gap:3px;margin-top:1px}
+  .approve{font-size:8.5px;color:#9fc7b6;border:1px solid #2b4238;background:#111b16;border-radius:4px;padding:1px 5px}
+  .approve:hover{background:#16241d}
+
+  .trow2{display:grid;grid-template-columns:minmax(0,78px) minmax(0,1fr) 32px auto;gap:6px;align-items:center;padding:2px 0;border-bottom:1px solid #171a1e}
+  .trow2:last-child{border-bottom:0}
+  .trow2 .nm{font-size:10px;color:#c3c9d1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trow2 .dt{font-family:var(--mono);font-size:8.5px;color:var(--faint);text-align:right}
+  .trow2 .act{font-size:8.5px;color:#f0b7a0;border:1px solid #553226;background:#211611;border-radius:4px;padding:1px 5px}
+  .trow2.done .nm{color:var(--dim)}
+  .trow2.done .act{display:none}
+
+  /* timeline */
+  .timeline{height:150px;background:var(--panel);padding:8px 12px 6px}
+  .tl-h{display:flex;align-items:center;gap:8px;font-size:9.5px;color:var(--faint);margin-bottom:4px}
+  .tl-h .badge{font-family:var(--mono);font-size:8.5px;color:#a8c8f0;background:#101a26;border:1px solid #2c4666;border-radius:4px;padding:0 5px;line-height:14px}
+  .tl-h .right{margin-left:auto;font-family:var(--mono);font-size:8.5px}
+  .ruler{display:flex;padding-left:24px;height:12px}
+  .ruler span{flex:1;font-family:var(--mono);font-size:8px;color:#4d545d}
+  .lane{display:flex;align-items:center;gap:6px;height:20px;margin-bottom:2px}
+  .lane .lb{width:18px;font-family:var(--mono);font-size:8px;color:var(--faint)}
+  .track{position:relative;flex:1;height:16px;background:var(--well);border-radius:2px;overflow:hidden}
+  .clip{position:absolute;top:0;bottom:0;border-radius:2px}
+  .clip.v{background:#2c3b36;box-shadow:inset 0 0 0 1px #3c524a}
+  .clip.vb{background:#3a2b28;box-shadow:inset 0 0 0 1px #573b35}
+  .clip.a{background:#25332e;box-shadow:inset 0 0 0 1px #31423a}
+  .clip.c{background:#232a33;box-shadow:inset 0 0 0 1px #33404e}
+  .clip.cb{background:#3a2b28;box-shadow:inset 0 0 0 1px #6a4038}
+  .clip.m{background:#2c2733;box-shadow:inset 0 0 0 1px #463c50}
+  .playhead{position:absolute;top:0;bottom:0;width:1px;background:var(--accent)}
+
+  .tb-meta{display:none;font-size:10.5px;color:var(--faint)}
+  @media (max-width: 900px){ .tb-src{display:none} .tb-right .meta{display:none} .tb-meta{display:block} }
+  .status{height:24px;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--well);border-top:1px solid var(--line);font-family:var(--mono);font-size:8.5px;color:#5d646e;white-space:nowrap;overflow:hidden}
+  .status .r{margin-left:auto}
+
+  /* overlay */
+  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,5,7,.72);z-index:50;padding:20px}
+  .overlay.on{display:flex}
+  .sheet{width:560px;max-width:100%;max-height:640px;overflow:auto;background:#101419;border:1px solid var(--line2);border-radius:10px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .sheet-h{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .sheet-h h2{margin:0;font-size:13px;font-weight:600}
+  .sheet-h .meta{font-size:10px;color:var(--faint)}
+  .sheet-h .x{margin-left:auto;color:var(--faint);font-size:14px;padding:0 4px}
+  .sheet-b{padding:14px}
+  .sheet-f{padding:10px 14px;border-top:1px solid var(--line);font-size:9.5px;color:var(--faint);display:flex;gap:8px;align-items:center}
+  .sheet-f .r{margin-left:auto}
+
+  .pj-title{font-size:14px;font-weight:600;margin-bottom:2px}
+  .pj-sub{font-size:10px;color:var(--faint);margin-bottom:10px}
+  .pj-wave{height:56px;position:relative;border:1px solid var(--line);border-radius:5px;background:var(--well);margin-bottom:10px;overflow:hidden}
+  .pj-wave .wv{height:100%;padding:8px 2px}
+  .pj-wave .cut{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--accent);opacity:.8}
+  .pj-why{display:flex;gap:4px;margin-bottom:12px}
+  .pj-actions{display:flex;gap:6px;align-items:center}
+  .pj-actions .btn{flex:none}
+  .pj-actions .grow{flex:1}
+  .pj-side{font-size:9.5px;color:var(--faint);margin-left:auto}
+
+  .check{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #171a1e;font-size:11px}
+  .check:last-child{border-bottom:0}
+  .check .ic{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:9px;font-family:var(--mono)}
+  .check.done .ic{background:var(--keep);color:#08120e}
+  .check.todo .ic{background:#2a2114;color:var(--warn);border:1px solid #4a3a1d}
+  .check .what{color:#c8ced6}
+  .check .go{margin-left:auto;font-size:9px;color:var(--accent)}
+  .bar{height:6px;border-radius:3px;background:#1a1f25;overflow:hidden;margin:12px 0 6px}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width 1.5s ease}
+  .done-big{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;margin:6px 0 4px}
+  .done-big .tick{width:22px;height:22px;border-radius:50%;background:var(--keep);color:#08120e;display:grid;place-items:center;font-size:11px}
+  .k{font-family:var(--mono);font-size:10px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="titlebar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="proj">Session 014 — channel intro</div>
+    <div class="tb-src" id="srcChips"></div>
+    <span class="tb-meta">2 sources · 17 takes</span>
+    <div class="tb-right">
+      <span class="meta"><span class="dot"></span>local · 2 sources</span>
+      <button class="btn" data-action="listen" id="listenBtn">Listen pass</button>
+      <button class="btn" data-action="export">Export cut…</button>
+      <button class="btn primary" data-action="render">Render 8:32</button>
+    </div>
+  </div>
+
+  <div class="steps" id="steps"></div>
+
+  <div class="bench">
+    <div class="preview" id="preview">
+      <div class="sil"></div>
+      <div class="play" data-action="playchosen" title="Play the chosen take">
+        <svg width="10" height="12" viewBox="0 0 10 12"><path d="M0 1l10 5-10 5z" fill="#e6e8ea"/></svg>
+      </div>
+      <div class="hud"><span class="pill" id="srcTc">src 03:15.2</span><span class="pill">seq 01:12</span></div>
+    </div>
+    <div class="ladder" id="ladder"></div>
+  </div>
+
+  <div class="main">
+    <div class="left">
+      <div class="lhead-row">
+        <h2>Lines</h2>
+        <span class="meta" id="linesMeta"></span>
+        <span class="hint">click a line · click a take to choose</span>
+      </div>
+      <div class="strip" id="strip"></div>
+      <div class="lines" id="lines"></div>
+    </div>
+    <aside class="side" id="side"></aside>
+  </div>
+
+  <div class="timeline">
+    <div class="tl-h">
+      <span>Sequence</span><span class="badge" id="seqBadge">v3 · 9 ranges from 2 sources</span>
+      <span class="right">8:32 · 23.98 fps</span>
+    </div>
+    <div class="ruler" id="ruler"></div>
+    <div id="lanes"></div>
+  </div>
+
+  <div class="status">
+    <span>2 sources · takes matched by words + audio</span>
+    <span id="verified">17/17 word edges verified</span>
+    <span class="r">join −0.4 dB avg · peak −1.0 dBFS</span>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" aria-live="polite"></div>
+
+<script>
+/* ---------------------------------------------------------------- data */
+
+const SOURCES = {
+  s14: { name: "session-014.mov", short: "S14", dur: 761 },
+  s15: { name: "session-015.mov", short: "S15", dur: 558 },
+};
+
+const take = (id, letter, src, start, dur, text, note, score, st) =>
+  ({ id, letter, src, start, dur, text, note, score, state: st });
+
+const LINES = [
+  { n: 1, text: "You know, the reason I started this channel — uh — was not to teach editing.",
+    chosen: "l1a", decision: "settled",
+    takes: [take("l1a", "A", "s14", 41.9, 6.4, "You know, the reason…", "clean", 0.91, "clean")] },
+
+  { n: 2, text: "It was to prove that a rough cut can carry a story on its own.",
+    chosen: "l2b", decision: "settled",
+    takes: [take("l2a", "A", "s14", 47.0, 5.2, "It was to prove…", "drops “story”", 0.74, "rushed"),
+            take("l2b", "B", "s14", 52.6, 6.1, "It was to prove…", "clean", 0.93, "clean")] },
+
+  { n: 3, text: "Hello, all. Welcome.",
+    chosen: "l3b", decision: "settled",
+    takes: [take("l3a", "A", "s14", 192.4, 1.7, "Hello, all. Welcome.", "rushed entry", 0.71, "rushed"),
+            take("l3b", "B", "s14", 194.6, 2.3, "Hello, all. Welcome.", "clean", 0.94, "clean"),
+            take("l3c", "C", "s15", 64.2, 2.8, "Hello all — welcome.", "restarts on “welcome”", 0.62, "restart")] },
+
+  { n: 4, text: "I recorded eleven takes of the same intro.",
+    chosen: "l4a", decision: "settled",
+    takes: [take("l4a", "A", "s14", 201.4, 4.1, "I recorded eleven takes…", "clean", 0.88, "clean")] },
+
+  { n: 5, text: "And I cut all of them with the same rule: keep the setup, keep the joke, lose the rest.",
+    chosen: "l5a", decision: "settled",
+    takes: [take("l5a", "A", "s14", 207.8, 6.8, "And I cut all of them…", "clean", 0.90, "clean"),
+            take("l5b", "B", "s15", 118.0, 7.2, "And I cut all of them…", "heavier room", 0.79, "unverified")] },
+
+  { n: 6, text: "That is the whole trick.",
+    chosen: null, decision: "tie",
+    takes: [take("l6a", "A", "s14", 231.0, 2.6, "That is the whole trick.", "steady", 0.86, "tie"),
+            take("l6b", "B", "s15", 141.5, 2.5, "That is the whole trick.", "brighter", 0.85, "tie")] },
+
+  { n: 7, text: "Nothing else changes.",
+    chosen: "l7a", decision: "settled",
+    takes: [take("l7a", "A", "s14", 244.2, 2.2, "Nothing else changes.", "clean", 0.84, "clean")] },
+
+  { n: 8, text: "Eleven takes, one rule.",
+    chosen: "l8a", decision: "retake",
+    takes: [take("l8a", "A", "s15", 261.0, 3.4, "Eleven takes, one— rule.", "flub at 04:21", 0.58, "flub")] },
+
+  { n: 9, text: "Let's get into it.",
+    chosen: "l9c", decision: "settled",
+    takes: [take("l9a", "A", "s14", 302.0, 1.9, "Let's get into it.", "flat", 0.66, "rushed"),
+            take("l9b", "B", "s14", 309.5, 2.1, "Let's get into it.", "up, clean", 0.81, "clean"),
+            take("l9c", "C", "s15", 300.0, 2.0, "Let's get into it.", "clean", 0.89, "clean"),
+            take("l9d", "D", "s15", 306.4, 2.4, "Let's get into— it.", "stumble", 0.55, "restart")] },
+];
+
+const JOINS = [
+  { id: "J12", from: "editing.", to: "It was to prove", chips: [["breath 180ms", ""], ["−1.2 dB", ""]], heard: false, flag: null },
+  { id: "J13", from: "Welcome.", to: "I recorded", chips: [["hollow", "bad"], ["gap 40ms", ""]], heard: false, flag: null },
+  { id: "J11", from: "the same intro.", to: "And I cut", chips: [["heard · good", "ok"]], heard: true, flag: null },
+];
+const JOINS_TOTAL = JOINS.length;
+
+const TIMING = [
+  { key: "captions", name: "Captions v2", note: "3 cues cross a join", tone: "bad", delta: "−2.4s", action: "Re-time", resolved: false },
+  { key: "lower", name: "Lower third", note: "1.4s early", tone: "warn", delta: "−1.4s", action: "Move", resolved: false },
+  { key: "broll", name: "B-roll 04", note: "out of sync", tone: "warn", delta: "−0.9s", action: "Align", resolved: false },
+];
+
+const state = { sel: 3, passQueue: [], passIndex: 0 };
+
+/* ---------------------------------------------------------------- helpers */
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function tc(sec) {
+  const m = Math.floor(sec / 60);
+  const s = (sec - m * 60).toFixed(1).padStart(4, "0");
+  return String(m).padStart(2, "0") + ":" + s;
+}
+function clock(sec) {
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return m + ":" + String(s).padStart(2, "0");
+}
+const lineOf = (n) => LINES.find(l => l.n === n);
+const takeOf = (id) => LINES.flatMap(l => l.takes).find(t => t.id === id);
+const chosenOf = (line) => line.takes.find(t => t.id === line.chosen) || null;
+const openLines = () => LINES.filter(l => l.decision !== "settled");
+const unheard = () => JOINS.filter(j => !j.heard);
+const unresolved = () => TIMING.filter(t => !t.resolved);
+const heardCount = () => JOINS.filter(j => j.heard).length;
+
+function why(line) {
+  if (line.decision === "tie") return "A and B are within 0.02. Both complete — pick on energy.";
+  if (line.decision === "retake") return "Only one take, and it stumbles at 04:21. Record this line again.";
+  if (line.n === 3) return "B wins on completeness and word edges. C was matched by audio, 0.92 — the transcript heard “hello all, welcome”.";
+  const ch = chosenOf(line);
+  if (!ch) return "";
+  return ch.letter + " wins on completeness and word edges." + (line.takes.length > 1 ? " The other takes stay in the source." : "");
+}
+
+/* deterministic waveform bars */
+function seeded(str) {
+  let h = 2166136261;
+  for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
+}
+function paintWaves() {
+  $$("[data-wave]").forEach(el => {
+    if (el.dataset.painted === "1" && el.querySelector("i")) return;
+    const r = seeded(el.dataset.wave + (el.dataset.mode || ""));
+    const n = Math.max(10, Math.floor(el.clientWidth / 3));
+    let html = "";
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      let env;
+      if (el.dataset.mode === "phrases") {
+        const hump = Math.sin(Math.PI * t * 4.2);
+        env = hump > 0 ? 0.35 + 0.65 * hump : 0.08;
+      } else {
+        env = 0.35 + 0.65 * Math.sin(Math.PI * t);
+      }
+      const h = (0.2 + 0.8 * r()) * env;
+      html += '<i style="height:' + Math.max(2, h * 100).toFixed(1) + '%"></i>';
+    }
+    el.innerHTML = html;
+    el.dataset.painted = "1";
+  });
+}
+
+/* ---------------------------------------------------------------- render */
+
+function render() {
+  renderSourceChips();
+  renderSteps();
+  renderLadder();
+  renderStrip();
+  renderLines();
+  renderSide();
+  renderTimeline();
+  paintWaves();
+}
+
+function renderSourceChips() {
+  $("#srcChips").innerHTML = Object.values(SOURCES).map(s =>
+    '<span><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#8a919b" stroke-width="1"><rect x="1" y="2.5" width="10" height="7" rx="1"/><path d="M3.5 2.5v7M8.5 2.5v7"/></svg>' +
+    '<b>' + s.name + '</b><em>' + clock(s.dur) + '</em></span>').join("");
+  $("#linesMeta").textContent = LINES.reduce((a, l) => a + l.takes.length, 0) + " takes across 2 sources";
+}
+
+function renderSteps() {
+  const settled = LINES.filter(l => l.decision === "settled").length;
+  const heard = heardCount();
+  const fixed = TIMING.filter(t => t.resolved).length;
+  const ready = settled === LINES.length && heard === JOINS.length && fixed === TIMING.length;
+  const steps = [
+    { k: "takes", label: "Takes", note: settled + "/" + LINES.length, done: settled === LINES.length },
+    { k: "joins", label: "Joins", note: heard + "/" + JOINS.length, done: heard === JOINS.length },
+    { k: "timing", label: "Timing", note: fixed + "/" + TIMING.length, done: fixed === TIMING.length },
+    { k: "render", label: "Render", note: ready ? "ready" : "gated", done: ready },
+  ];
+  const current = steps.find(s => !s.done) || steps[3];
+  $("#steps").innerHTML = steps.map((s, i) =>
+    '<button class="step ' + (s.done ? "done" : "") + ' ' + (s === current ? "now" : "") + '" data-action="step" data-step="' + s.k + '">' +
+      '<i>' + (s.done ? "✓" : i + 1) + '</i>' + s.label + '<span class="n">' + s.note + '</span></button>').join("") +
+    '<span class="hint">' + (ready ? "Everything checked. Render when you are." : "3 gates before a render") + '</span>';
+}
+
+function renderLadder() {
+  const line = lineOf(state.sel);
+  const ch = chosenOf(line);
+  $("#ladder").innerHTML =
+    '<div class="lhead"><span class="num">L' + line.n + '</span><h3>“' + esc(line.text) + '”</h3>' +
+    '<span class="meta">' + line.takes.length + ' takes · ' + new Set(line.takes.map(t => t.src)).size + ' sources</span></div>' +
+    line.takes.map(t =>
+      '<button class="trow ' + (t.id === line.chosen ? "on" : "") + '" data-action="take" data-line="' + line.n + '" data-take="' + t.id + '">' +
+        '<span class="at">' + t.letter + '</span>' +
+        '<span class="tt">' + SOURCES[t.src].short + ' ' + tc(t.start) + '</span>' +
+        '<span class="wv ' + (t.id === line.chosen ? "" : "dim") + '" data-wave="' + t.id + '"></span>' +
+        '<span class="tx">' + esc(t.text) + '</span>' +
+        '<span class="vd">' + esc(t.note) + '</span>' +
+      '</button>').join("") +
+    '<p class="why">' + esc(why(line)) + '</p>' +
+    '<div class="bstat">' +
+      '<div class="s"><b>' + LINES.reduce((a, l) => a + l.takes.length, 0) + '</b><span>takes found</span></div>' +
+      '<div class="s"><b>' + LINES.length + '</b><span>lines</span></div>' +
+      '<div class="s warn"><b>' + openLines().length + '</b><span>open</span></div>' +
+      '<div class="s"><b>' + unheard().length + '</b><span>joins flagged</span></div>' +
+    '</div>';
+}
+
+function renderStrip() {
+  const line = lineOf(state.sel);
+  let html = '<div class="sh"><b>Audition strip</b><span>' + line.takes.length + ' takes · ' +
+             new Set(line.takes.map(t => t.src)).size + ' sources</span><span style="margin-left:auto">click a take to hear it</span></div><div class="segs">';
+  line.takes.forEach((t, i) => {
+    if (i > 0 && t.src !== line.takes[i - 1].src) {
+      html += '<span class="fbrk">' + SOURCES[t.src].short + '<i></i></span>';
+    }
+    html += '<button class="seg ' + (t.id === line.chosen ? "on" : "") + '" data-action="playseg" data-take="' + t.id + '" title="Audition ' + t.letter + '">' +
+      '<span class="tag"><b>' + t.letter + '</b><span>' + SOURCES[t.src].short + ' ' + tc(t.start) + '</span></span>' +
+      '<span class="wv" data-wave="' + t.id + '" data-mode="phrases"></span></button>';
+  });
+  html += "</div>";
+  $("#strip").innerHTML = html;
+}
+
+function renderLines() {
+  $("#lines").innerHTML = LINES.map(l => {
+    const ch = chosenOf(l);
+    const cls = "lrow " + (l.n === state.sel ? "sel " : "") + (l.decision !== "settled" ? "open" : "");
+    const dot = l.decision === "tie" ? "t" : l.decision === "retake" ? "bad" : "ok";
+    return '<button class="' + cls + '" data-action="line" data-line="' + l.n + '">' +
+      '<span class="lid">L' + l.n + '</span>' +
+      '<span class="ltc">' + tc(ch ? ch.start : l.takes[0].start) + '</span>' +
+      '<span class="ltx">' + esc(l.text) + '</span>' +
+      '<span class="lcnt">' + l.takes.length + '×</span>' +
+      '<span class="sdot ' + dot + '"></span></button>';
+  }).join("");
+}
+
+function renderSide() {
+  const open = openLines();
+  const joins = JOINS;
+  const fixed = TIMING.filter(t => t.resolved).length;
+  $("#side").innerHTML =
+    '<div class="sec" id="sec-decisions">' +
+      '<div class="sec-h"><h2>Line decisions</h2><span class="n">' + open.length + ' open</span>' +
+      '<span class="meta">' + LINES.length + ' lines</span></div>' +
+      (open.length
+        ? open.map(l =>
+            '<button class="drow" data-action="line" data-line="' + l.n + '">' +
+              '<span class="lid">L' + l.n + '</span>' +
+              '<span><span class="dt">“' + esc(l.text) + '”</span><span class="ds">' + subtitle(l) + '</span></span>' +
+              '<span class="chip ' + (l.decision === "tie" ? "warn" : "bad") + '">' + (l.decision === "tie" ? "tie" : "retake?") + '</span>' +
+            '</button>').join("")
+        : '<div class="ds" style="padding:2px 0 6px">Every line has a take. Nothing waiting on you.</div>') +
+    '</div>' +
+    '<div class="sec" id="sec-joins">' +
+      '<div class="sec-h"><h2>Joins to listen</h2><span class="n">' + unheard().length + ' of ' + JOINS_TOTAL + ' left</span>' +
+      '<span class="meta">' + heardCount() + ' heard</span></div>' +
+      joins.map(j =>
+        '<div class="jrow">' +
+          '<button class="jbtn ' + (j.heard ? "heard" : "") + '" data-action="playjoin" data-join="' + j.id + '" title="Play this join">' +
+            (j.heard
+              ? '<svg width="9" height="9" viewBox="0 0 9 9"><path d="M1 5l2.5 2.5L8 1.5" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>'
+              : '<svg width="7" height="8" viewBox="0 0 8 9"><path d="M0 0l8 4.5L0 9z" fill="currentColor"/></svg>') +
+          '</button>' +
+          '<span class="wv mini dim" data-wave="' + j.id + '"></span>' +
+          '<span><span class="jt">' + j.id + ' · ' + esc(j.from) + ' → ' + esc(j.to) + '</span>' +
+            '<span class="jc">' + j.chips.map(c => '<span class="chip ' + c[1] + '">' + esc(c[0]) + '</span>').join("") + '</span></span>' +
+          (j.heard ? '' : '<button class="approve" data-action="approve" data-join="' + j.id + '">Approve</button>') +
+        '</div>').join("") +
+    '</div>' +
+    '<div class="sec" id="sec-timing">' +
+      '<div class="sec-h"><h2>Timing after re-cut</h2><span class="n">' + (TIMING.length - fixed) + ' need review</span>' +
+      '<button class="all" data-action="retimeall">Re-time all</button></div>' +
+      TIMING.map(t =>
+        '<div class="trow2 ' + (t.resolved ? "done" : "") + '">' +
+          '<span class="nm">' + t.name + '</span>' +
+          '<span><span class="chip ' + (t.resolved ? "ok" : t.tone) + '">' + (t.resolved ? "re-timed" : t.note) + '</span></span>' +
+          '<span class="dt">' + t.delta + '</span>' +
+          '<button class="act" data-action="timing" data-key="' + t.key + '">' + t.action + '</button>' +
+        '</div>').join("") +
+    '</div>';
+}
+
+function subtitle(line) {
+  const ch = chosenOf(line);
+  if (line.decision === "tie") return line.takes.length + " takes · 0.02 apart";
+  if (line.decision === "retake") return "1 take · flub at 04:21";
+  return line.takes.length + " takes · " + (ch ? ch.letter + ", " + ch.score.toFixed(2) : "—");
+}
+
+function renderTimeline() {
+  const capsBad = !TIMING.find(t => t.key === "captions").resolved;
+  const V = [[0,.08],[.084,.06],[.148,.11],[.262,.09],[.356,.07],[.429,.06,1],[.492,.12],[.616,.10],[.72,.265]];
+  const A = [[0,.418],[.423,.29],[.716,.284]];
+  const C = [[0,.12],[.13,.14,capsBad],[.275,.13],[.41,.17],[.584,.13],[.72,.19]];
+  const M = [[0,.55],[.56,.40]];
+  const lane = (name, clips, kind) =>
+    '<div class="lane"><span class="lb">' + name + '</span><div class="track">' +
+    clips.map(c => '<span class="clip ' + (c[2] ? kind + "b" : kind) + '" style="left:' + (c[0] * 100) + '%;width:' + (c[1] * 100) + '%"></span>').join("") +
+    '<span class="playhead" style="left:44%"></span></div></div>';
+  $("#ruler").innerHTML = ["0:00","1:40","3:20","5:00","6:40","8:32"].map(m => '<span>' + m + '</span>').join("");
+  $("#lanes").innerHTML = lane("V1", V, "v") + lane("A1", A, "a") + lane("C1", C, "c") + lane("M1", M, "m");
+}
+
+/* ---------------------------------------------------------------- actions */
+
+function selectLine(n) {
+  state.sel = n;
+  renderLadder(); renderStrip(); renderLines(); renderSide();
+  paintWaves();
+}
+
+function chooseTake(n, id) {
+  const line = lineOf(n);
+  line.chosen = id;
+  line.decision = "settled";
+  render();
+  flash(el => el.id === "sec-decisions");
+}
+
+function selectNextOpen() {
+  const open = openLines();
+  if (!open.length) return false;
+  selectLine(open[0].n);
+  return true;
+}
+
+function flash(test) {
+  $$(".sec").filter(test).forEach(el => {
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+  });
+}
+
+/* ---- playback (simulated; no audio in the prototype) */
+let player = null;
+function stopPlay() {
+  if (player) { cancelAnimationFrame(player.raf); if (player.head) player.head.remove(); player = null; }
+}
+function playEl(el, seconds, onTick, onDone) {
+  stopPlay();
+  if (!el) return;
+  const head = document.createElement("span");
+  head.className = "ph";
+  el.appendChild(head);
+  const t0 = performance.now();
+  const dur = Math.min(6, Math.max(1.1, seconds)) * 1000;
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    head.style.left = (p * 100) + "%";
+    if (onTick) onTick(p);
+    if (p < 1) player = { raf: requestAnimationFrame(tick), head };
+    else { head.remove(); player = null; if (onDone) onDone(); }
+  };
+  player = { raf: requestAnimationFrame(tick), head };
+}
+function playTake(id) {
+  const t = takeOf(id);
+  if (!t) return;
+  const el = $('[data-wave="' + id + '"]');
+  const srcTc = $("#srcTc");
+  playEl(el, t.dur, p => { srcTc.textContent = "src " + tc(t.start + p * t.dur); });
+}
+function playJoin(id) {
+  const el = $('[data-wave="' + id + '"]');
+  playEl(el, 1.3);
+}
+
+/* ---- listen pass */
+function openListen() {
+  const q = unheard();
+  state.passQueue = q.map(j => j.id);
+  state.passIndex = 0;
+  renderListen();
+}
+function renderListen() {
+  if (!state.passQueue.length) {
+    openSheet(
+      '<div class="sheet-h"><h2>Listen pass</h2><span class="meta">no flagged joins left</span><button class="x" data-action="close">✕</button></div>' +
+      '<div class="sheet-b"><div class="done-big"><span class="tick">✓</span>Every flagged join has been heard.</div>' +
+      '<div class="pj-sub">The five earlier joins were cleared when the cut was made.</div></div>' +
+      '<div class="sheet-f"><span>Unheard joins block a render.</span><span class="r k">done</span></div>');
+    return;
+  }
+  const id = state.passQueue[state.passIndex];
+  const j = JOINS.find(x => x.id === id);
+  openSheet(
+    '<div class="sheet-h"><h2>Listen pass</h2><span class="meta">' + (state.passIndex + 1) + ' of ' + state.passQueue.length + '</span>' +
+    '<button class="x" data-action="close">✕</button></div>' +
+    '<div class="sheet-b">' +
+      '<div class="pj-title">' + j.id + ' · ' + esc(j.from) + ' → ' + esc(j.to) + '</div>' +
+      '<div class="pj-sub">The seam as it will play in the cut.</div>' +
+      '<div class="pj-wave" id="pjWave"><span class="wv" data-wave="' + j.id + '" data-mode="phrases"></span><span class="cut"></span></div>' +
+      '<div class="pj-why">' + j.chips.map(c => '<span class="chip ' + c[1] + '">' + esc(c[0]) + '</span>').join("") + '</div>' +
+      '<div class="pj-actions">' +
+        '<button class="btn" data-action="playseam" data-join="' + j.id + '">Play seam</button>' +
+        '<span class="grow"></span>' +
+        '<button class="btn" data-action="verdict" data-verdict="flag">Flag for a fix</button>' +
+        '<button class="btn primary" data-action="verdict" data-verdict="good">Sounds good</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="sheet-f"><span>A flagged join goes back to the editor, not into the render.</span><span class="r k">space to play</span></div>');
+  paintWaves();
+  playJoin(j.id);
+}
+function verdict(v) {
+  const id = state.passQueue[state.passIndex];
+  const j = JOINS.find(x => x.id === id);
+  j.heard = true;
+  j.flag = v;
+  if (v === "good") j.chips = [["heard · good", "ok"]];
+  else j.chips = [["flagged", "bad"]];
+  state.passIndex += 1;
+  if (state.passIndex >= state.passQueue.length) {
+    state.passQueue = [];
+    render();
+    closeSheet();
+  } else {
+    renderListen();
+    render();
+  }
+}
+
+/* ---- render */
+function openRender() {
+  const open = openLines(), un = unheard(), un2 = unresolved();
+  const ready = !open.length && !un.length && !un2.length;
+  if (!ready) {
+    openSheet(
+      '<div class="sheet-h"><h2>Before you render</h2><span class="meta">cut v3</span><button class="x" data-action="close">✕</button></div>' +
+      '<div class="sheet-b">' +
+        '<div class="pj-sub">A render waits for the checks a person owes the cut.</div>' +
+        check(open.length === 0, open.length + " lines still open", "Review the lines", "takes") +
+        check(un.length === 0, un.length + " joins unheard", "Open the listen pass", "joins") +
+        check(un2.length === 0, un2.length + " timed assets to re-time", "Fix the timings", "timing") +
+      '</div>' +
+      '<div class="sheet-f"><span>Nothing is rendered until these are clear.</span><span class="r k">gated</span></div>');
+    return;
+  }
+  openSheet(
+    '<div class="sheet-h"><h2>Rendering cut v3</h2><span class="meta">8:32 · 23.98 fps</span><button class="x" data-action="close">✕</button></div>' +
+    '<div class="sheet-b">' +
+      '<div class="pj-sub">9 ranges · 2 sources · ' + JOINS.length + ' joins verified</div>' +
+      '<div class="bar"><i id="progress"></i></div>' +
+      '<div class="k" id="pct">0%</div>' +
+      '<div id="rendered"></div>' +
+    '</div>' +
+    '<div class="sheet-f"><span>H.264 · 1080p · −14 LUFS</span><span class="r k">local</span></div>');
+  requestAnimationFrame(() => { const b = $("#progress"); if (b) b.style.width = "100%"; });
+  let p = 0;
+  const timer = setInterval(() => {
+    p = Math.min(100, p + 7 + Math.random() * 8);
+    const pct = $("#pct"), bar = $("#progress");
+    if (!pct) { clearInterval(timer); return; }
+    pct.textContent = Math.round(p) + "%";
+    if (p >= 100) {
+      clearInterval(timer);
+      $("#rendered").innerHTML =
+        '<div class="done-big"><span class="tick">✓</span>Done. 8:32, 1.2 GB</div>' +
+        '<div class="pj-sub">Rough Cut v3.mp4 is next to the sources.</div>';
+    }
+  }, 220);
+}
+function check(done, label, action, step) {
+  return '<div class="check ' + (done ? "done" : "todo") + '">' +
+    '<span class="ic">' + (done ? "✓" : "!") + '</span>' +
+    '<span class="what">' + label + '</span>' +
+    (done ? '' : '<button class="go" data-action="goto" data-goto="' + step + '">' + action + '</button>') +
+    '</div>';
+}
+
+/* ---- sheets */
+function openSheet(html) {
+  const o = $("#overlay");
+  o.innerHTML = '<div class="sheet">' + html + '</div>';
+  o.classList.add("on");
+}
+function closeSheet() {
+  stopPlay();
+  const o = $("#overlay");
+  o.classList.remove("on");
+  o.innerHTML = "";
+}
+
+function gotoStep(step) {
+  if (step === "takes") { if (!selectNextOpen()) desiredSection("sec-decisions"); }
+  else if (step === "joins") { openListen(); return; }
+  else if (step === "timing") flash(el => el.id === "sec-timing");
+  else if (step === "render") { openRender(); return; }
+  render();
+  flash(el => el.id === "sec-" + (step === "takes" ? "decisions" : "timing"));
+}
+function desiredSection() {}
+function stepAction(step) {
+  if (step === "joins") return openListen();
+  if (step === "render") return openRender();
+  if (step === "takes") { selectNextOpen(); flash(el => el.id === "sec-decisions"); return; }
+  if (step === "timing") { flash(el => el.id === "sec-timing"); return; }
+}
+
+/* ---------------------------------------------------------------- events */
+
+document.addEventListener("click", (e) => {
+  if (e.target.id === "overlay") { closeSheet(); return; }
+  const b = e.target.closest("[data-action]");
+  if (!b) return;
+  const a = b.dataset.action;
+  if (a === "line") selectLine(+b.dataset.line);
+  else if (a === "take") chooseTake(+b.dataset.line, b.dataset.take);
+  else if (a === "playseg") playTake(b.dataset.take);
+  else if (a === "playchosen") { const l = lineOf(state.sel); if (l.chosen) playTake(l.chosen); }
+  else if (a === "playjoin") playJoin(b.dataset.join);
+  else if (a === "playseam") playJoin(b.dataset.join);
+  else if (a === "approve") { const j = JOINS.find(x => x.id === b.dataset.join); j.heard = true; j.chips = [["heard · good", "ok"]]; render(); }
+  else if (a === "timing") { const t = TIMING.find(x => x.key === b.dataset.key); t.resolved = true; render(); flash(el => el.id === "sec-timing"); }
+  else if (a === "retimeall") { TIMING.forEach(t => t.resolved = true); render(); flash(el => el.id === "sec-timing"); }
+  else if (a === "listen") openListen();
+  else if (a === "render") openRender();
+  else if (a === "step") stepAction(b.dataset.step);
+  else if (a === "goto") { closeSheet(); stepAction(b.dataset.goto); }
+  else if (a === "verdict") verdict(b.dataset.verdict);
+  else if (a === "close") closeSheet();
+  else if (a === "export") { openSheet('<div class="sheet-h"><h2>Export cut</h2><button class="x" data-action="close">✕</button></div><div class="sheet-b"><div class="pj-sub">A flat cut, an EDL, or both. The sequence keeps its ranges.</div><div class="check done"><span class="ic">✓</span><span class="what">Rough Cut v3.mp4 · 8:32</span><span class="go k">H.264</span></div><div class="check done"><span class="ic">✓</span><span class="what">Rough Cut v3.edl · 9 ranges</span><span class="go k">EDL</span></div></div><div class="sheet-f"><span>Exports carry the source timecodes, not the sequence.</span></div>'); }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeSheet(); return; }
+  if (e.key === " ") {
+    e.preventDefault();
+    if ($("#overlay").classList.contains("on")) {
+      if (state.passQueue.length) playJoin(state.passQueue[state.passIndex]);
+    } else {
+      const l = lineOf(state.sel);
+      if (l.chosen) playTake(l.chosen);
+    }
+  }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if ($("#overlay").classList.contains("on")) return;
+    e.preventDefault();
+    const i = LINES.findIndex(l => l.n === state.sel);
+    const next = e.key === "ArrowDown" ? Math.min(LINES.length - 1, i + 1) : Math.max(0, i - 1);
+    selectLine(LINES[next].n);
+  }
+});
+
+window.addEventListener("resize", paintWaves);
+
+render();
+</script>
+</body>
+</html>

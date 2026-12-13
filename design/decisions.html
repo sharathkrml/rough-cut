@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rough Cut — the two open questions</title>
+<style>
+  :root{
+    --bg:#0a0b0d; --panel:#0f1216; --panel2:#14181d; --well:#08090b;
+    --line:#22262c; --line2:#2d333a; --text:#e8eaed; --dim:#8b929c; --faint:#5c636d;
+    --accent:#4c9dff; --keep:#5f9e86; --warn:#d6a13f; --cut:#c9564e;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;font:12px/1.5 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+  .wrap{background:var(--bg);border:1px solid var(--line2);border-radius:12px;overflow:hidden;padding:16px}
+  h1{font-size:15px;margin:0 0 2px;letter-spacing:-.2px}
+  .sub{font-size:11px;color:var(--faint);margin-bottom:16px}
+
+  .q{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+  .q:first-of-type{border-top:0;padding-top:0;margin-top:0}
+  .qhead{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+  .qnum{font-family:var(--mono);font-size:9px;color:var(--accent);background:#101a26;border:1px solid #2c4666;border-radius:4px;padding:0 5px;line-height:16px}
+  .qhead h2{font-size:12.5px;margin:0;font-weight:600}
+  .qhead .settled{margin-left:auto;font-size:10px;color:var(--faint);white-space:nowrap}
+  .qbody{font-size:11px;color:var(--dim);margin:0 0 10px;max-width:640px}
+
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+  .card.rec{border-color:#35584c}
+  .card .h{display:flex;align-items:center;gap:7px;padding:8px 10px;border-bottom:1px solid var(--line);background:#0d1014}
+  .card .h b{font-size:11.5px;font-weight:600}
+  .card .h .tag{font-size:8.5px;color:var(--keep);border:1px solid #2b4238;background:#111b16;border-radius:4px;padding:1px 5px}
+  .card .h .tag.n{color:var(--faint);border-color:var(--line2);background:var(--panel2)}
+  .card .b{padding:10px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .note{font-size:10px;color:var(--faint)}
+  .note b{color:var(--dim);font-weight:500}
+
+  /* gate rows */
+  .gate{display:flex;align-items:center;gap:7px;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--well);font-size:10.5px}
+  .gate .ic{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:8.5px;flex:none}
+  .gate .ic.stop{background:#2a1716;color:#e2a19b;border:1px solid #4d2b28}
+  .gate .ic.soft{background:#2a2114;color:#dcc08a;border:1px solid #4a3a1d}
+  .gate .ic.pass{background:#12201b;color:#94c0ad;border:1px solid #2b4238}
+  .gate .what{color:#c8ced6;flex:1}
+  .gate .why{font-family:var(--mono);font-size:8.5px;color:var(--faint);white-space:nowrap}
+  .gate.dim{opacity:.55}
+
+  .rbtn{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:6px;height:28px;border-radius:6px;font-size:11px;font-weight:600}
+  .rbtn.off{background:#15191e;border:1px solid var(--line2);color:#5f6670;cursor:not-allowed}
+  .rbtn.on{background:var(--accent);border:1px solid #6fb0ff;color:#06121f}
+  .rbtn.warn{background:#2a2114;border:1px solid #55411d;color:#e5c887}
+
+  /* flows */
+  .flow{display:flex;flex-direction:column;gap:0}
+  .fstep{display:flex;gap:8px;align-items:flex-start;padding:5px 0}
+  .fstep .n{width:16px;height:16px;border-radius:50%;background:#1b2025;border:1px solid var(--line2);display:grid;place-items:center;font-family:var(--mono);font-size:8px;color:var(--dim);flex:none;margin-top:1px}
+  .fstep.good .n{background:#12201b;border-color:#2b4238;color:#94c0ad}
+  .fstep.bad .n{background:#2a1716;border-color:#4d2b28;color:#e2a19b}
+  .fstep .t{font-size:10.5px;color:#c8ced6;line-height:1.4}
+  .fstep .t em{font-style:normal;color:var(--faint);display:block;font-size:9.5px;margin-top:1px}
+  .fstep .t b{font-weight:600}
+  .arrow{height:8px;margin-left:7px;border-left:1px dashed #353b42;width:1px}
+
+  .seam{display:flex;align-items:center;gap:4px;margin:6px 0 2px;font-size:9px;color:var(--faint);font-family:var(--mono)}
+  .seam i{flex:1;height:14px;background:linear-gradient(90deg,#3a2f2c,#25332e);border-radius:2px}
+  .seam s{width:1px;height:16px;background:var(--accent);display:block;text-decoration:none}
+
+  .pill{display:inline-flex;align-items:center;gap:4px;font-size:8.5px;font-family:var(--mono);border-radius:4px;padding:1px 5px;border:1px solid var(--line2);color:var(--faint);background:var(--well)}
+  .pill.acc{color:#a8c8f0;border-color:#2c4666;background:#101a26}
+
+  .foot{margin-top:10px;font-size:9.5px;color:var(--faint);display:flex;gap:6px;align-items:center}
+  .foot .dot{width:5px;height:5px;border-radius:50%;background:var(--keep)}
+  .k{font-family:var(--mono);font-size:9px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The two questions, drawn out</h1>
+  <div class="sub">Rough Cut's cut is done. These are about what the app does when something is not done.</div>
+
+  <!-- Q1 -->
+  <section class="q">
+    <div class="qhead">
+      <span class="qnum">Q1</span>
+      <h2>Does a late caption stop the render?</h2>
+      <span class="settled">lines and unheard joins block in both options</span>
+    </div>
+    <p class="qbody">The cut has a lower third that moved 1.4 s and three caption cues that now cross a join. The picture and sound are fine. Do we forbid the MP4 until those are fixed, or render it and tell you what will land wrong?</p>
+
+    <div class="cards">
+      <div class="card">
+        <div class="h"><b>A · stop everything</b><span class="tag n">current prototype</span></div>
+        <div class="b">
+          <div class="gate"><span class="ic stop">!</span><span class="what">2 lines open</span><span class="why">must choose</span></div>
+          <div class="gate"><span class="ic stop">!</span><span class="what">2 joins unheard</span><span class="why">must play</span></div>
+          <div class="gate"><span class="ic stop">!</span><span class="what">3 timed assets late</span><span class="why">must re-time</span></div>
+          <div class="rbtn off">Render 8:32 · locked</div>
+          <div class="note">One rule: nothing renders until every check is clear. Simple to explain, and nothing wrong can ship.</div>
+        </div>
+      </div>
+
+      <div class="card rec">
+        <div class="h"><b>B · only the story stops</b><span class="tag">recommended</span></div>
+        <div class="b">
+          <div class="gate"><span class="ic stop">!</span><span class="what">2 lines open</span><span class="why">must choose</span></div>
+          <div class="gate"><span class="ic stop">!</span><span class="what">2 joins unheard</span><span class="why">must play</span></div>
+          <div class="gate"><span class="ic soft">~</span><span class="what">3 timed assets late</span><span class="why">warns</span></div>
+          <div class="rbtn warn">Render anyway · 3 warnings</div>
+          <div class="note">The MP4 comes out with a list: <b>captions 2.4 s late, title 1.4 s early, b-roll 0.9 s out.</b> You decide if that matters.</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span class="dot"></span>Why B: a missed joke is unfixable after you publish; a late lower third is annoying, not wrong.</div>
+  </section>
+
+  <!-- Q2 -->
+  <section class="q">
+    <div class="qhead">
+      <span class="qnum">Q2</span>
+      <h2>What does “Flag for a fix” actually do?</h2>
+      <span class="settled">the seam sounds hollow</span>
+    </div>
+    <p class="qbody">You play J13 and it sounds hollow. You press Flag. Does the app just write that down and move on, or does it take you back to the take that made the seam and make you cut it again?</p>
+
+    <div class="cards">
+      <div class="card">
+        <div class="h"><b>A · write it down</b><span class="tag n">fastest</span></div>
+        <div class="b">
+          <div class="flow">
+            <div class="fstep"><span class="n">1</span><span class="t">You hear the seam<em>J13 · Welcome. → I recorded</em></span></div>
+            <div class="arrow"></div>
+            <div class="fstep bad"><span class="n">2</span><span class="t">Flag for a fix<em>marked heard, tagged “hollow”</em></span></div>
+            <div class="arrow"></div>
+            <div class="fstep"><span class="n">3</span><span class="t">The cut is unchanged<em>the same seam is still in it</em></span></div>
+            <div class="arrow"></div>
+            <div class="fstep good"><span class="n">4</span><span class="t">Render is allowed<em>the note rides along</em></span></div>
+          </div>
+          <div class="seam"><i></i><s></s><i></i></div>
+          <div class="note">Fast. But if you forget the note, the hollow seam ships — the thing you flagged is still there.</div>
+        </div>
+      </div>
+
+      <div class="card rec">
+        <div class="h"><b>B · reopen the cut</b><span class="tag">recommended</span></div>
+        <div class="b">
+          <div class="flow">
+            <div class="fstep"><span class="n">1</span><span class="t">You hear the seam<em>J13 · Welcome. → I recorded</em></span></div>
+            <div class="arrow"></div>
+            <div class="fstep bad"><span class="n">2</span><span class="t">Flag for a fix<em>sends you to L3, the line that ends the seam</em></span></div>
+            <div class="arrow"></div>
+            <div class="fstep"><span class="n">3</span><span class="t">Pick another take<em>B was chosen; C is the clean ending</em></span></div>
+            <div class="arrow"></div>
+            <div class="fstep good"><span class="n">4</span><span class="t">A new join plays<em>it must be heard before the render clears</em></span></div>
+          </div>
+          <div class="seam"><i></i><s></s><i></i></div>
+          <div class="note">Slower. But the seam you flagged cannot reach the render, because a new one replaces it.</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span class="dot"></span>Why B: “heard” means heard <span class="k">—</span> a note is not a fix.</div>
+  </section>
+</div>
+</body>
+</html>

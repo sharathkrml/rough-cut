@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rough Cut</title>
+<style>
+  :root{
+    --paper:#f3f0e9;
+    --window:#fbf9f4;
+    --card:#ffffff;
+    --ink:#211f1b;
+    --muted:#6f6a61;
+    --faint:#9a948a;
+    --line:#e7e1d5;
+    --line2:#d9d2c4;
+    --accent:#b2522c;
+    --accent-dark:#8f3f20;
+    --green:#2f6b4f;
+    --green-bg:#eef5f0;
+    --green-line:#cfe2d5;
+    --warn:#8a6416;
+    --warn-bg:#fbf3e2;
+    --warn-line:#eadfc4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+
+  .window{background:var(--window);border:1px solid var(--line2);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(60,45,25,.14)}
+
+  .bar{height:38px;display:flex;align-items:center;gap:9px;padding:0 14px;background:#f6f3ec;border-bottom:1px solid var(--line)}
+  .lights{display:flex;gap:7px;margin-right:2px}
+  .lights i{width:10px;height:10px;border-radius:50%;display:block}
+  .lights i:nth-child(1){background:#e07a6f;border:1px solid #cf6a60}
+  .lights i:nth-child(2){background:#e3b25f;border:1px solid #d2a250}
+  .lights i:nth-child(3){background:#7fb98f;border:1px solid #6ea77e}
+  .bar .title{font-size:12px;font-weight:600}
+  .bar .when{margin-left:auto;font-size:11px;color:var(--faint)}
+
+  .page{max-width:684px;margin:0 auto;padding:22px 20px 24px}
+  .head{display:flex;align-items:baseline;gap:10px;margin-bottom:16px}
+  .head h1{margin:0;font-size:21px;font-weight:600;letter-spacing:-.3px}
+  .head .meta{margin-left:auto;font-size:11px;color:var(--faint);white-space:nowrap}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px;box-shadow:0 1px 0 rgba(60,45,25,.03)}
+  .card.done{border-color:var(--green-line)}
+  .card.focus{border-color:var(--line2)}
+
+  .step{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+  .step .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted);background:#f2eee6;border:1px solid var(--line);flex:none}
+  .step.done .n{background:var(--green);border-color:var(--green);color:#fff}
+  .step h2{margin:0;font-size:14px;font-weight:600}
+  .step .right{margin-left:auto;font-size:11px;color:var(--faint)}
+  .step .right.ok{color:var(--green)}
+
+  /* takes */
+  .quote{font-size:16px;line-height:1.45;margin:0 0 10px}
+  .quote .dim{color:var(--faint)}
+  .takes{border-top:1px solid var(--line)}
+  .take{width:100%;display:grid;grid-template-columns:32px 132px 120px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 8px;border-bottom:1px solid var(--line);border-radius:8px;position:relative;overflow:hidden}
+  .take:last-child{border-bottom:0}
+  .take:hover{background:#faf7f1}
+  .take.on{background:var(--green-bg)}
+  .take .play{width:26px;height:26px;border-radius:50%;background:#f4f0e8;border:1px solid var(--line2);display:grid;place-items:center}
+  .take.on .play{background:#fff}
+  .take .play svg{margin-left:1px}
+  .take .nm{font-size:13px;font-weight:500}
+  .take .nm em{font-style:normal;font-weight:400;color:var(--faint);margin-left:6px;font-size:11px}
+  .take .wave{display:flex;align-items:center;gap:1px;height:20px;opacity:.5}
+  .take .wave i{flex:1;background:#a9a294;border-radius:1px;min-height:2px}
+  .take.on .wave i{background:#7ea38e}
+  .take .note{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .take .state{font-size:11px;color:var(--faint);white-space:nowrap;display:flex;align-items:center;gap:4px}
+  .take.on .state{color:var(--green);font-weight:500}
+  .take .prog{position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--green);transition:width linear}
+
+  /* cut check */
+  .pair{display:flex;align-items:center;gap:8px;font-size:13px;margin:2px 0 12px;flex-wrap:wrap}
+  .pair .clip{background:#f7f3ea;border:1px solid var(--line);border-radius:7px;padding:4px 8px}
+  .pair .arrow{color:var(--faint)}
+  .row{display:flex;align-items:center;gap:8px}
+  .listen{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;border-radius:9px;padding:8px 14px;font-size:12.5px;font-weight:500}
+  .listen:hover{background:var(--accent-dark)}
+  .listen.playing{background:#8f6a55}
+  .listen .track{width:110px;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+  .listen .track i{display:block;height:100%;width:0;background:#fff}
+  .after{display:flex;gap:8px;margin-left:auto}
+  .choice{border:1px solid var(--line2);border-radius:9px;padding:7px 12px;font-size:12px;color:var(--ink);background:#fff}
+  .choice:hover{background:#faf7f1}
+  .choice.good{border-color:var(--green-line);color:var(--green);background:var(--green-bg)}
+  .answered{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--green);padding:8px 0}
+  .answered .tick{width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:11px}
+  .fixpanel{background:#fbf7ee;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+  .fixpanel p{margin:0 0 8px;font-size:12px;color:var(--muted)}
+  .fixpanel p b{color:var(--ink);font-weight:500}
+  .fixpanel .row .choice.primary{border-color:var(--accent);color:var(--accent);background:#fff;font-weight:500}
+
+  /* timing */
+  .trow{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid var(--line)}
+  .trow:first-of-type{border-top:0}
+  .trow .name{width:120px;font-size:12.5px}
+  .trow .why{flex:1;font-size:11.5px;color:var(--muted)}
+  .trow .fix{border:1px solid var(--line2);border-radius:8px;padding:3px 10px;font-size:11px;color:var(--ink);background:#fff}
+  .trow .fix:hover{background:#faf7f1}
+  .trow.ok .why{color:var(--green)}
+  .trow.ok .fix{display:none}
+  .trow .tick{color:var(--green);font-size:11px;width:0;opacity:0}
+  .trow.ok .tick{width:14px;opacity:1}
+  .fixall{margin-left:auto;font-size:11px;color:var(--accent);font-weight:500}
+
+  /* finish */
+  .finish{display:flex;align-items:center;gap:14px;margin-top:16px;padding:0 2px}
+  .finish .left{flex:1}
+  .finish .left b{display:block;font-size:13px;font-weight:600}
+  .finish .left span{font-size:11.5px;color:var(--muted)}
+  .make{background:var(--accent);color:#fff;border-radius:11px;padding:11px 20px;font-size:13.5px;font-weight:600;min-width:178px;text-align:center}
+  .make:hover{background:var(--accent-dark)}
+  .make[disabled]{background:#e6dfd2;color:#a49c8e;cursor:default}
+  .make .pct{font-variant-numeric:tabular-nums}
+  .ready{display:flex;align-items:center;gap:10px;background:var(--green-bg);border:1px solid var(--green-line);border-radius:12px;padding:12px 14px;margin-top:16px}
+  .ready .tick{width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:13px}
+  .ready b{display:block;font-size:13px}
+  .ready span{font-size:11.5px;color:var(--muted)}
+  .ready .open{margin-left:auto;border:1px solid var(--line2);background:#fff;border-radius:9px;padding:6px 12px;font-size:11.5px}
+
+  @media (max-width:640px){
+    .take{grid-template-columns:30px 110px minmax(0,1fr) auto}
+    .take .wave{display:none}
+    .after{margin-left:0}
+    .head h1{font-size:19px}
+  }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <span class="title">Channel intro</span>
+    <span class="when">Session 14 · 8:32</span>
+  </div>
+
+  <div class="page">
+    <div class="head">
+      <h1>Finish your intro</h1>
+      <span class="meta">17 takes · 2 recordings</span>
+    </div>
+
+    <section class="card" id="takeCard"></section>
+    <section class="card" id="cutCard"></section>
+    <section class="card" id="timeCard"></section>
+    <div id="finish"></div>
+  </div>
+</div>
+
+<script>
+const TAKES = [
+  { id: "a", name: "Take 1", len: "3 sec", note: "a bit rushed" },
+  { id: "b", name: "Take 2", len: "4 sec", note: "clean, all there" },
+  { id: "c", name: "Take 3", len: "5 sec", note: "ends stronger" },
+];
+
+const CUTS = [
+  { from: "Welcome.", to: "I recorded eleven takes.", heard: false, ok: false },
+  { from: "That is the whole trick.", to: "Nothing else changes.", heard: false, ok: false },
+];
+
+const TIMING = [
+  { key: "captions", name: "Captions", why: "2 seconds late", fixed: false },
+  { key: "label", name: "Name label", why: "1 second early", fixed: false },
+  { key: "broll", name: "Second shot", why: "1 second off", fixed: false },
+];
+
+const state = { chosen: "b", cut: 0, fixing: false, playing: null, making: 0, made: false };
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function bars(seed, n = 26) {
+  let h = seed;
+  const rnd = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    const env = 0.35 + 0.65 * Math.sin(Math.PI * t);
+    out += '<i style="height:' + Math.max(2, (0.2 + 0.8 * rnd()) * env * 100).toFixed(0) + '%"></i>';
+  }
+  return out;
+}
+
+const chosenName = () => (TAKES.find(t => t.id === state.chosen) || TAKES[1]).name;
+const cutDone = () => CUTS.every(c => c.ok);
+const timeDone = () => TIMING.every(t => t.fixed);
+
+function render() {
+  renderTakes();
+  renderCut();
+  renderTime();
+  renderFinish();
+}
+
+function renderTakes() {
+  const done = true;
+  $("#takeCard").innerHTML =
+    '<div class="step ' + (done ? "done" : "") + '"><span class="n">' + (done ? "✓" : "1") + '</span>' +
+      '<h2>Choose the take</h2><span class="right ok">' + chosenName() + '</span></div>' +
+    '<p class="quote">“Hello, all. Welcome.”</p>' +
+    '<div class="takes">' + TAKES.map(t =>
+      '<button class="take ' + (state.chosen === t.id ? "on" : "") + '" data-take="' + t.id + '">' +
+        '<span class="play"><svg width="9" height="10" viewBox="0 0 9 10"><path d="M0 0l9 5-9 5z" fill="#5c574e"/></svg></span>' +
+        '<span class="nm">' + t.name + '<em>' + t.len + '</em></span>' +
+        '<span class="wave">' + bars(t.id.charCodeAt(0) * 977 + 13) + '</span>' +
+        '<span class="note">' + t.note + '</span>' +
+        '<span class="state">' + (state.chosen === t.id ? '✓ Using this' : '') + '</span>' +
+        '<span class="prog" data-prog="' + t.id + '"></span>' +
+      '</button>').join("") + '</div>';
+}
+
+function currentCut() { return CUTS[state.cut]; }
+
+function renderCut() {
+  const done = cutDone();
+  const c = currentCut();
+  let body;
+  if (done) {
+    body = '<div class="answered"><span class="tick">✓</span>Both cuts sound good.</div>';
+  } else if (state.fixing) {
+    body = '<div class="pair"><span class="clip">' + esc(c.from) + '</span><span class="arrow">→</span><span class="clip">' + esc(c.to) + '</span></div>' +
+      '<div class="fixpanel"><p>Try <b>Take 3</b> for this line. It ends stronger, which should close the gap.</p>' +
+      '<div class="row"><button class="choice primary" data-usec="c">Use Take 3</button><button class="choice" data-never>Leave it for now</button></div></div>';
+  } else if (!c.heard) {
+    body = '<div class="pair"><span class="clip">' + esc(c.from) + '</span><span class="arrow">→</span><span class="clip">' + esc(c.to) + '</span></div>' +
+      '<div class="row"><button class="listen" data-listen>' +
+        '<svg width="9" height="10" viewBox="0 0 9 10"><path d="M0 0l9 5-9 5z" fill="#fff"/></svg>Listen</button></div>';
+  } else {
+    body = '<div class="pair"><span class="clip">' + esc(c.from) + '</span><span class="arrow">→</span><span class="clip">' + esc(c.to) + '</span></div>' +
+      '<div class="row"><span style="font-size:12px;color:var(--muted)">Does it sound smooth?</span>' +
+      '<span class="after"><button class="choice" data-fix>Fix it</button><button class="choice good" data-good>Sounds smooth</button></span></div>';
+  }
+  $("#cutCard").innerHTML =
+    '<div class="step ' + (done ? "done" : "") + '"><span class="n">' + (done ? "✓" : "2") + '</span>' +
+      '<h2>Check the cut</h2><span class="right ' + (done ? "ok" : "") + '">' + (done ? "Both good" : (state.cut + 1) + " of 2") + '</span></div>' +
+    body;
+}
+
+function renderTime() {
+  const done = timeDone();
+  $("#timeCard").innerHTML =
+    '<div class="step ' + (done ? "done" : "") + '"><span class="n">' + (done ? "✓" : "3") + '</span>' +
+      '<h2>Fix the timing</h2>' + (done ? '<span class="right ok">All fixed</span>' : '<button class="fixall" data-fixall>Fix all</button>') + '</div>' +
+    TIMING.map(t =>
+      '<div class="trow ' + (t.fixed ? "ok" : "") + '">' +
+        '<span class="tick">✓</span><span class="name">' + t.name + '</span>' +
+        '<span class="why">' + (t.fixed ? "Fixed" : t.why) + '</span>' +
+        '<button class="fix" data-timing="' + t.key + '">Fix</button>' +
+      '</div>').join("");
+}
+
+function renderFinish() {
+  if (state.made) {
+    $("#finish").innerHTML =
+      '<div class="ready"><span class="tick">✓</span><span><b>Your video is ready</b><span>Channel intro · 8:32</span></span>' +
+      '<button class="open">Show in Finder</button></div>';
+    return;
+  }
+  const left = (cutDone() ? 0 : 1) + (timeDone() ? 0 : 1);
+  const ready = left === 0;
+  const label = state.making > 0 ? '<span class="pct">Making it… ' + state.making + '%</span>' : "Make the video";
+  $("#finish").innerHTML =
+    '<div class="finish"><div class="left"><b>' + (ready ? "Everything is ready" : left + " small things left") + '</b>' +
+    '<span>8:32 · one file</span></div>' +
+    '<button class="make" ' + (ready ? "" : "disabled") + ' data-make>' + label + '</button></div>';
+}
+
+/* ---------------------------------------------------------------- actions */
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-take]");
+  if (t) { chooseTake(t.dataset.take); return; }
+
+  if (e.target.closest("[data-listen]")) { listen(); return; }
+  if (e.target.closest("[data-good]")) { CUTS[state.cut].heard = true; CUTS[state.cut].ok = true; state.cut = Math.min(CUTS.length - 1, state.cut + 1); render(); return; }
+  if (e.target.closest("[data-fix]")) { state.fixing = true; render(); return; }
+  if (e.target.closest("[data-never]")) { state.fixing = false; render(); return; }
+  if (e.target.closest("[data-usec]")) {
+    state.chosen = "c"; state.fixing = false;
+    CUTS[state.cut].heard = false; CUTS[state.cut].ok = false;
+    render();
+    return;
+  }
+
+  const tm = e.target.closest("[data-timing]");
+  if (tm) { fixTiming(tm.dataset.timing); return; }
+  if (e.target.closest("[data-fixall]")) { TIMING.forEach(t => t.fixed = true); render(); return; }
+  if (e.target.closest("[data-make]")) { make(); return; }
+});
+
+function chooseTake(id) {
+  state.chosen = id;
+  renderTakes();
+  const row = document.querySelector('[data-take="' + id + '"] .prog');
+  if (!row) return;
+  const secs = id === "a" ? 3 : id === "b" ? 4 : 5;
+  row.style.transition = "width 0s";
+  row.style.width = "0%";
+  requestAnimationFrame(() => {
+    row.style.transition = "width " + secs + "s linear";
+    row.style.width = "100%";
+  });
+  clearTimeout(state.playing);
+  state.playing = setTimeout(() => { row.style.width = "0%"; }, secs * 1000 + 120);
+}
+
+function listen() {
+  const btn = document.querySelector("[data-listen]");
+  if (!btn || btn.classList.contains("playing")) return;
+  btn.classList.add("playing");
+  btn.textContent = "Listening…";
+  setTimeout(() => {
+    CUTS[state.cut].heard = true;
+    render();
+  }, 1650);
+}
+
+function fixTiming(key) {
+  const t = TIMING.find(x => x.key === key);
+  if (t) t.fixed = true;
+  renderTime();
+  renderFinish();
+}
+
+function make() {
+  if (state.making > 0) return;
+  state.making = 4;
+  renderFinish();
+  const step = () => {
+    state.making = Math.min(100, state.making + 6 + Math.random() * 10);
+    renderFinish();
+    if (state.making < 100) setTimeout(step, 180);
+    else setTimeout(() => { state.made = true; renderFinish(); }, 320);
+  };
+  setTimeout(step, 220);
+}
+
+render();
+</script>
+</body>
+</html>
